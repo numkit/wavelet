@@ -60,13 +60,16 @@ dwt_with_filters(const Value &x,
     for (keel::usize i = 0; i < N; ++i) xv[i] = x.elemAsDouble(i);
 
     auto res = keel::wavelet::dwt(keel::ArrayRef<keel::f64>(xv.data(), N), Lo_D, Hi_D, mr);
+    if (!res.is_ok())
+        throw Error("dwt: filter length < 2 or Lo_D/Hi_D length mismatch",
+                    0, 0, "dwt", "", "numkit:dwt:filt");
     auto pack = [&](keel::ArrayRef<keel::f64> v) {
         Value r = Value::matrix(1, v.size(), ValueType::DOUBLE, mr);
-        if (!v.empty()) keel::copy_n(r.doubleDataMut(), v.data(), v.size());
+        if (!v.empty()) keel::copy_n(v.data(), v.size(), r.doubleDataMut());
         return r;
     };
-    return {pack(keel::ArrayRef<keel::f64>(res.ca.data(), res.ca.size())),
-            pack(keel::ArrayRef<keel::f64>(res.cd.data(), res.cd.size()))};
+    return {pack(keel::ArrayRef<keel::f64>(res->ca.data(), res->ca.size())),
+            pack(keel::ArrayRef<keel::f64>(res->cd.data(), res->cd.size()))};
 }
 
 keel::Pair<Value, Value>
@@ -96,16 +99,23 @@ Value idwt_with_filters(const Value &cA, const Value &cD,
     idwt_argcheck(Lo_R, Hi_R);
     const keel::usize la = cA.numel();
     const keel::usize ld = cD.numel();
+    const bool wantSingle = cA.type() == ValueType::SINGLE;
+    if (la == 0 && ld == 0)
+        return Value::matrix(1, 0, wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
+
     keel::Array<keel::f64> av(la, mr);
     keel::Array<keel::f64> dv(ld, mr);
     for (keel::usize i = 0; i < la; ++i) av[i] = cA.elemAsDouble(i);
     for (keel::usize i = 0; i < ld; ++i) dv[i] = cD.elemAsDouble(i);
 
-    auto rec = keel::wavelet::idwt(keel::ArrayRef<keel::f64>(av.data(), la),
-                                   keel::ArrayRef<keel::f64>(dv.data(), ld),
-                                   Lo_R, Hi_R, keel::as<keel::i64>(len), mr);
+    auto recRes = keel::wavelet::idwt(keel::ArrayRef<keel::f64>(av.data(), la),
+                                      keel::ArrayRef<keel::f64>(dv.data(), ld),
+                                      Lo_R, Hi_R, keel::as<keel::i64>(len), mr);
+    if (!recRes.is_ok())
+        throw Error("idwt: incompatible cA and cD lengths",
+                    0, 0, "idwt", "", "numkit:idwt:size");
+    const auto &rec = *recRes;
     const keel::usize outN = rec.size();
-    const bool wantSingle = cA.type() == ValueType::SINGLE;
     Value r = Value::matrix(1, outN,
                             wantSingle ? ValueType::SINGLE
                                        : ValueType::DOUBLE,
@@ -114,7 +124,7 @@ Value idwt_with_filters(const Value &cA, const Value &cD,
         keel::f32 *rf = r.singleDataMut();
         for (keel::usize i = 0; i < outN; ++i) rf[i] = keel::as<keel::f32>(rec[i]);
     } else if (outN > 0) {
-        keel::copy_n(r.doubleDataMut(), rec.data(), outN);
+        keel::copy_n(rec.data(), outN, r.doubleDataMut());
     }
     return r;
 }

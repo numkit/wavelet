@@ -23,12 +23,7 @@ namespace {
 keel::wavelet::FilterBank lookup_keel_fb(keel::StringRef wname, keel::Allocator *mr)
 {
     auto nfb = wavelet_filters(wname);
-    keel::wavelet::FilterBank kfb{
-        keel::Array<keel::f64>(mr),
-        keel::Array<keel::f64>(mr),
-        keel::Array<keel::f64>(mr),
-        keel::Array<keel::f64>(mr),
-    };
+    keel::wavelet::FilterBank kfb(mr);
     kfb.lo_d.assign(nfb.Lo_D);
     kfb.hi_d.assign(nfb.Hi_D);
     kfb.lo_r.assign(nfb.Lo_R);
@@ -58,7 +53,7 @@ Value packMatrix(const keel::Array<keel::f64> &buf, keel::usize rows, keel::usiz
                  keel::Allocator *mr)
 {
     Value m = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
-    if (!buf.empty()) keel::copy_n(m.doubleDataMut(), buf.data(), buf.size());
+    if (!buf.empty()) keel::copy_n(buf.data(), buf.size(), m.doubleDataMut());
     return m;
 }
 
@@ -78,12 +73,16 @@ Dwt2Result dwt2(const Value &X, keel::StringRef wname,
     keel::Array<keel::f64> xv(M * N, mr);
     for (keel::usize i = 0; i < M * N; ++i) xv[i] = X.elemAsDouble(i);
 
-    auto r = keel::wavelet::dwt2(xv, M, N, fb, mr);
+    auto rRes = keel::wavelet::dwt2(keel::MatRef<keel::f64>(xv.as_ref(), M, N), fb, mr);
+    if (!rRes.is_ok())
+        throw Error("dwt2: failed to compute 2-D DWT",
+                    0, 0, "dwt2", "", "numkit:dwt2:failed");
+    const auto &r = *rRes;
     return {
-        packMatrix(r.ca, r.out_rows, r.out_cols, mr),
-        packMatrix(r.ch, r.out_rows, r.out_cols, mr),
-        packMatrix(r.cv, r.out_rows, r.out_cols, mr),
-        packMatrix(r.cd, r.out_rows, r.out_cols, mr),
+        packMatrix(r.ca, r.rows, r.cols, mr),
+        packMatrix(r.ch, r.rows, r.cols, mr),
+        packMatrix(r.cv, r.rows, r.cols, mr),
+        packMatrix(r.cd, r.rows, r.cols, mr),
     };
 }
 
@@ -138,9 +137,16 @@ Value idwt2(const Value &cA, const Value &cH,
                 for (keel::usize i = 0; i < nBand; ++i) b[k][i] = coefs[k]->complexElem(i).imag();
             }
         }
-        return keel::wavelet::idwt2(b[0], b[1], b[2], b[3], rows, cols, fb,
-                                    keel::as<keel::i64>(outRows),
-                                    keel::as<keel::i64>(outCols), mr);
+        auto res = keel::wavelet::idwt2(
+            keel::MatRef<keel::f64>(b[0].as_ref(), rows, cols),
+            keel::MatRef<keel::f64>(b[1].as_ref(), rows, cols),
+            keel::MatRef<keel::f64>(b[2].as_ref(), rows, cols),
+            keel::MatRef<keel::f64>(b[3].as_ref(), rows, cols),
+            fb, keel::as<keel::i64>(outRows), keel::as<keel::i64>(outCols), mr);
+        if (!res.is_ok())
+            throw Error("idwt2: failed to reconstruct 2-D DWT",
+                        0, 0, "idwt2", "", "numkit:idwt2:size");
+        return keel::move(*res);
     };
 
     auto resR = runPart(false);

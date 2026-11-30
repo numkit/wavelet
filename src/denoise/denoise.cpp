@@ -186,7 +186,9 @@ Value wnoisest(const Value &C, const Value &L, const Value &S, keel::Allocator *
         const keel::i32 level = keel::as<keel::i32>(S.elemAsDouble(i));
         Value cD = detcoef(C, L, level, mr);
         auto v = vecFromValue(cD, mr);
-        od[i] = keel::wavelet::noise_sigma_mad(keel::ArrayRef<keel::f64>(v.data(), v.size()), mr);
+        const auto sigRes = keel::wavelet::noise_sigma_mad(
+            keel::ArrayRef<keel::f64>(v.data(), v.size()), mr);
+        od[i] = sigRes.is_ok() ? *sigRes : 0.0;
     }
     return out;
 }
@@ -203,11 +205,19 @@ Value wdenoise(const Value &x, keel::i32 level, keel::StringRef wname, keel::All
     }
     const keel::StringRef w = wname.empty() ? keel::StringRef("sym4") : wname;
     auto fb = wavelet_filters(w);
-    keel::wavelet::FilterBank kfb{keel::move(fb.Lo_D), keel::move(fb.Hi_D),
-                                  keel::move(fb.Lo_R), keel::move(fb.Hi_R)};
+    keel::wavelet::FilterBank kfb;
+    kfb.lo_d = keel::move(fb.Lo_D);
+    kfb.hi_d = keel::move(fb.Hi_D);
+    kfb.lo_r = keel::move(fb.Lo_R);
+    kfb.hi_r = keel::move(fb.Hi_R);
     auto xv = vecFromValue(x, mr);
-    auto rec = keel::wavelet::denoise_visushrink(keel::ArrayRef<keel::f64>(xv.data(), xv.size()),
-                                                 keel::as<keel::i32>(level), kfb, mr);
+    auto recRes = keel::wavelet::denoise_visushrink(
+        keel::ArrayRef<keel::f64>(xv.data(), xv.size()),
+        keel::as<keel::i32>(level), kfb, mr);
+    if (!recRes.is_ok())
+        throw Error("wdenoise: failed to denoise signal",
+                    0, 0, "wdenoise", "", "numkit:wdenoise:failed");
+    const auto &rec = *recRes;
     Value out = Value::matrix(1, rec.size(), ValueType::DOUBLE, mr);
     if (!rec.empty()) keel::copy(rec.begin(), rec.end(), out.doubleDataMut());
     return out;

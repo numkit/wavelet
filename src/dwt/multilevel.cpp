@@ -111,12 +111,7 @@ namespace {
 keel::wavelet::FilterBank lookup_keel_fb(keel::StringRef wname, keel::Allocator *mr)
 {
     auto nfb = wavelet_filters(wname);
-    keel::wavelet::FilterBank kfb{
-        keel::Array<keel::f64>(mr),
-        keel::Array<keel::f64>(mr),
-        keel::Array<keel::f64>(mr),
-        keel::Array<keel::f64>(mr),
-    };
+    keel::wavelet::FilterBank kfb(mr);
     kfb.lo_d.assign(nfb.Lo_D);
     kfb.hi_d.assign(nfb.Hi_D);
     kfb.lo_r.assign(nfb.Lo_R);
@@ -141,7 +136,17 @@ wavedec(const Value &x, keel::i32 n, keel::StringRef wname,
     wavedec_argcheck(n);
     auto fb = lookup_keel_fb(wname, mr);
     auto xv = vecFromValue(x, mr);
-    auto r = keel::wavelet::wavedec(xv, keel::as<keel::i32>(n), fb, mr);
+    if (xv.empty()) {
+        const keel::usize Llen = keel::as<keel::usize>(n) + 2;
+        Value L = Value::matrix(1, Llen, ValueType::DOUBLE, mr);
+        keel::zero_n(L.doubleDataMut(), Llen);
+        return {Value::matrix(1, 0, ValueType::DOUBLE, mr), keel::move(L)};
+    }
+    auto rRes = keel::wavelet::wavedec(xv, keel::as<keel::i32>(n), fb, mr);
+    if (!rRes.is_ok())
+        throw Error("wavedec: failed to decompose signal",
+                    0, 0, "wavedec", "", "numkit:wavedec:failed");
+    const auto &r = *rRes;
 
     Value L = Value::matrix(1, r.l.size(), ValueType::DOUBLE, mr);
     keel::f64 *ld = L.doubleDataMut();
@@ -170,8 +175,11 @@ Value waverec(const Value &C, const Value &L, keel::StringRef wname,
     }
 
     auto fb = lookup_keel_fb(wname, mr);
-    auto rec = keel::wavelet::waverec(Cv, lv, fb, mr);
-    return rowFromVec(rec, mr);
+    auto recRes = keel::wavelet::waverec(Cv, lv, fb, mr);
+    if (!recRes.is_ok())
+        throw Error("waverec: C/L mismatch",
+                    0, 0, "waverec", "", "numkit:waverec:bounds");
+    return rowFromVec(*recRes, mr);
 }
 
 static Value appcoef_with_filters(const Value &C, const Value &L,
@@ -192,8 +200,11 @@ static Value appcoef_with_filters(const Value &C, const Value &L,
 
     auto Cv = vecFromValue(C, mr);
     auto lv = readL(L, mr);
-    auto rec = keel::wavelet::appcoef(Cv, lv, Lo_R, Hi_R, keel::as<keel::i32>(level), mr);
-    return rowFromVec(rec, mr);
+    auto recRes = keel::wavelet::appcoef(Cv, lv, Lo_R, Hi_R, keel::as<keel::i32>(level), mr);
+    if (!recRes.is_ok())
+        throw Error("appcoef: C/L bounds",
+                    0, 0, "appcoef", "", "numkit:appcoef:bounds");
+    return rowFromVec(*recRes, mr);
 }
 
 Value appcoef(const Value &C, const Value &L, keel::StringRef wname,
@@ -229,8 +240,11 @@ Value detcoef(const Value &C, const Value &L, keel::i32 level,
         throw Error("detcoef: C/L bounds",
                     0, 0, "detcoef", "", "numkit:detcoef:bounds");
 
-    auto d = keel::wavelet::detcoef(Cv, lv, keel::as<keel::i32>(level), mr);
-    return rowFromVec(d, mr);
+    auto dRes = keel::wavelet::detcoef(Cv, lv, keel::as<keel::i32>(level - 1), mr);
+    if (!dRes.is_ok())
+        throw Error("detcoef: C/L bounds",
+                    0, 0, "detcoef", "", "numkit:detcoef:bounds");
+    return rowFromVec(*dRes, mr);
 }
 
 WenergyResult wenergy(const Value &C, const Value &L,
@@ -241,9 +255,9 @@ WenergyResult wenergy(const Value &C, const Value &L,
     auto lv = readL(L, mr);
     const keel::usize nLev = lv.size() - 2;
 
-    keel::f64 ea = 0.0;
     keel::Array<keel::f64> Ed(nLev, 0.0, mr);
-    (void)keel::wavelet::wenergy(Cv, lv, ea, Ed);
+    const auto eaRes = keel::wavelet::wenergy(Cv, lv, Ed);
+    const keel::f64 ea = eaRes.is_ok() ? *eaRes : 0.0;
 
     WenergyResult out;
     out.Ea = Value::scalar(ea, mr);
@@ -257,9 +271,14 @@ Value upcoef(keel::StringRef type, const Value &X, keel::StringRef wname,
     upcoef_argcheck(type, n);
     auto fb = lookup_keel_fb(wname, mr);
     auto xv = vecFromValue(X, mr);
-    auto y = keel::wavelet::upcoef(type == "d", xv, fb, keel::as<keel::i32>(n),
-                                   keel::as<keel::i64>(len), mr);
-    return rowFromVec(y, mr);
+    if (xv.empty())
+        return Value::matrix(1, 0, ValueType::DOUBLE, mr);
+    auto yRes = keel::wavelet::upcoef(xv, fb, type == "d", keel::as<keel::i32>(n),
+                                      keel::as<keel::i64>(len), mr);
+    if (!yRes.is_ok())
+        throw Error("upcoef: failed to upsample coefficients",
+                    0, 0, "upcoef", "", "numkit:upcoef:failed");
+    return rowFromVec(*yRes, mr);
 }
 
 namespace {

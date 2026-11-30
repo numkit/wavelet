@@ -105,9 +105,9 @@ Value qmf(const Value &x, keel::i32 p, keel::Allocator *mr)
     if (N == 0) return y;
     keel::Array<keel::f64> xv(N, mr);
     for (keel::usize k = 0; k < N; ++k) xv[k] = x.elemAsDouble(k);
-    keel::wavelet::qmf(keel::ArrayRef<keel::f64>(xv.data(), N),
-                       keel::MutArrayRef<keel::f64>(y.doubleDataMut(), N),
-                       keel::as<keel::i32>(p));
+    (void)keel::wavelet::qmf(keel::ArrayRef<keel::f64>(xv.data(), N),
+                             keel::as<keel::i32>(p),
+                             keel::MutArrayRef<keel::f64>(y.doubleDataMut(), N));
     return y;
 }
 

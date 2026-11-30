@@ -158,9 +158,9 @@ mexihat(keel::f64 lb, keel::f64 ub, keel::usize N, keel::Allocator *mr)
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    keel::wavelet::mexihat(lb, ub,
-                           keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), N),
-                           keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
+    (void)keel::wavelet::mexihat(lb, ub,
+                                 keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), N),
+                                 keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
 }
 
@@ -170,9 +170,9 @@ morlet(keel::f64 lb, keel::f64 ub, keel::usize N, keel::Allocator *mr)
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    keel::wavelet::morlet(lb, ub,
-                          keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), N),
-                          keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
+    (void)keel::wavelet::morlet(lb, ub,
+                                keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), N),
+                                keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
 }
 
@@ -183,9 +183,9 @@ shanwavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::f64 fb, keel::f64 fc, 
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::COMPLEX, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    keel::wavelet::shanwavf(lb, ub, fb, fc,
-                            keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
-                            keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
+    (void)keel::wavelet::shanwavf(lb, ub, fb, fc,
+                                  keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
+                                  keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
 }
 
@@ -196,9 +196,9 @@ cmorwavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::f64 fb, keel::f64 fc, 
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::COMPLEX, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    keel::wavelet::cmorwavf(lb, ub, fb, fc,
-                            keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
-                            keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
+    (void)keel::wavelet::cmorwavf(lb, ub, fb, fc,
+                                  keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
+                                  keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
 }
 
@@ -209,9 +209,9 @@ fbspwavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::i32 m, keel::f64 fb, k
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::COMPLEX, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    keel::wavelet::fbspwavf(lb, ub, keel::as<keel::i32>(m), fb, fc,
-                            keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
-                            keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
+    (void)keel::wavelet::fbspwavf(lb, ub, keel::as<keel::i32>(m), fb, fc,
+                                  keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
+                                  keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
 }
 
@@ -238,25 +238,26 @@ CentfrqResult centfrqGrid(keel::StringRef wname, keel::i32 iter,
                           keel::Allocator *mr)
 {
     centfrq_argcheck(wname, iter);
-    auto r = keel::wavelet::centfrq(wname, keel::as<keel::i32>(iter), withRecfreq, mr);
-    if (!r.ok) {
+    auto rRes = keel::wavelet::centfrq(wname, keel::as<keel::i32>(iter), withRecfreq, mr);
+    if (!rRes.is_ok()) {
         throw Error(keel::format("centfrq: invalid or unsupported wavelet '{}'", wname),
                     0, 0, "centfrq", "", "numkit:centfrq:invalidWavelet");
     }
+    const auto &r = *rRes;
 
     Value xval = Value::matrix(1, r.xval.size(), ValueType::DOUBLE, mr);
-    if (!r.xval.empty()) keel::copy_n(xval.doubleDataMut(), r.xval.data(), r.xval.size());
+    if (!r.xval.empty()) keel::copy_n(r.xval.data(), r.xval.size(), xval.doubleDataMut());
 
     Value recfreq = Value::matrix(0, 0, ValueType::DOUBLE, mr);
     if (withRecfreq) {
         if (r.is_complex) {
             recfreq = Value::matrix(1, r.recfreq_cplx.size(), ValueType::COMPLEX, mr);
             if (!r.recfreq_cplx.empty())
-                keel::copy_n(recfreq.complexDataMut(), r.recfreq_cplx.data(), r.recfreq_cplx.size());
+                keel::copy_n(r.recfreq_cplx.data(), r.recfreq_cplx.size(), recfreq.complexDataMut());
         } else {
             recfreq = Value::matrix(1, r.recfreq_real.size(), ValueType::DOUBLE, mr);
             if (!r.recfreq_real.empty())
-                keel::copy_n(recfreq.doubleDataMut(), r.recfreq_real.data(), r.recfreq_real.size());
+                keel::copy_n(r.recfreq_real.data(), r.recfreq_real.size(), recfreq.doubleDataMut());
         }
     }
     return {r.freq, keel::move(xval), keel::move(recfreq)};
@@ -294,16 +295,25 @@ CwtResult cwt(const Value &x,
     keel::Array<keel::f64> xv(N, mr);
     for (keel::usize i = 0; i < N; ++i) xv[i] = x.elemAsDouble(i);
 
-    const keel::f64 fmin = freqLimits.isEmpty() ? 0.0 : freqLimits.elemAsDouble(0);
-    const keel::f64 fmax = freqLimits.isEmpty() ? 0.0 : freqLimits.elemAsDouble(1);
+    keel::wavelet::CwtOptions opts;
+    opts.wavelet = wkind;
+    opts.voices_per_octave = keel::as<keel::i32>(voicesPerOctave);
+    opts.time_bandwidth = timeBandwidth;
+    opts.gamma = gamma;
+    opts.extend_signal = extendSignal;
+    opts.fmin = freqLimits.isEmpty() ? 0.0 : freqLimits.elemAsDouble(0);
+    opts.fmax = freqLimits.isEmpty() ? 0.0 : freqLimits.elemAsDouble(1);
 
-    auto r = keel::wavelet::cwt(xv, wkind, fs, keel::as<keel::i32>(voicesPerOctave),
-                                timeBandwidth, gamma, extendSignal, fmin, fmax, mr);
+    auto rRes = keel::wavelet::cwt(xv, fs, opts, mr);
+    if (!rRes.is_ok())
+        throw Error("cwt: failed to compute continuous wavelet transform",
+                    0, 0, "cwt", "", "numkit:cwt:failed");
+    const auto &r = *rRes;
 
     const bool outSingle = (x.type() == ValueType::SINGLE);
     Value cfs = Value::matrix(r.num_scales, r.num_samples, ValueType::COMPLEX, mr);
-    if (!r.cfs_colmajor.empty())
-        keel::copy_n(cfs.complexDataMut(), r.cfs_colmajor.data(), r.cfs_colmajor.size());
+    if (!r.cfs.empty())
+        keel::copy_n(r.cfs.data(), r.cfs.size(), cfs.complexDataMut());
 
     Value fOut = Value::matrix(r.num_scales, 1,
                                outSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);

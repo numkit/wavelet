@@ -56,17 +56,17 @@ void haar_step_real(const keel::f64 *x, keel::usize inLen, keel::f64 *a, keel::f
                     bool integer)
 {
     const keel::usize H = inLen / 2;
-    keel::wavelet::haar_step(keel::ArrayRef<keel::f64>(x, inLen),
-                             keel::MutArrayRef<keel::f64>(a, H),
-                             keel::MutArrayRef<keel::f64>(d, H), integer);
+    (void)keel::wavelet::haar_step(keel::ArrayRef<keel::f64>(x, inLen), integer,
+                                   keel::MutArrayRef<keel::f64>(a, H),
+                                   keel::MutArrayRef<keel::f64>(d, H));
 }
 
 void haar_step_cplx(const keel::c64 *x, keel::usize inLen, keel::c64 *a, keel::c64 *d)
 {
     const keel::usize H = inLen / 2;
-    keel::wavelet::haar_step_c64(keel::ArrayRef<keel::c64>(x, inLen),
-                                 keel::MutArrayRef<keel::c64>(a, H),
-                                 keel::MutArrayRef<keel::c64>(d, H));
+    (void)keel::wavelet::haar_step(keel::ArrayRef<keel::c64>(x, inLen),
+                                   keel::MutArrayRef<keel::c64>(a, H),
+                                   keel::MutArrayRef<keel::c64>(d, H));
 }
 
 // Materialize x into a column-major DOUBLE buffer of (colLen × ncols).

@@ -101,14 +101,18 @@ keel::Pair<Value, Value> swtAD(const Value &x, keel::i32 n,
 
     keel::Array<keel::f64> xv(N, mr);
     for (keel::usize i = 0; i < N; ++i) xv[i] = x.elemAsDouble(i);
-    auto res = keel::wavelet::swt_ad(keel::ArrayRef<keel::f64>(xv.data(), N),
-                                     keel::as<keel::i32>(n), Lo_D, Hi_D, mr);
+    auto resR = keel::wavelet::swt_ad(keel::ArrayRef<keel::f64>(xv.data(), N),
+                                      keel::as<keel::i32>(n), Lo_D, Hi_D, mr);
+    if (!resR.is_ok())
+        throw Error("swt: signal length must be divisible by 2^n",
+                    0, 0, "swt", "", "numkit:swt:size");
+    const auto &res = *resR;
     Value swa = Value::matrix(res.levels, res.length, ValueType::DOUBLE, mr);
     Value swd = Value::matrix(res.levels, res.length, ValueType::DOUBLE, mr);
     const keel::usize total = res.levels * res.length;
     if (total > 0) {
-        keel::copy(res.swa_colmajor.begin(), res.swa_colmajor.end(), swa.doubleDataMut());
-        keel::copy(res.swd_colmajor.begin(), res.swd_colmajor.end(), swd.doubleDataMut());
+        keel::copy(res.swa.begin(), res.swa.end(), swa.doubleDataMut());
+        keel::copy(res.swd.begin(), res.swd.end(), swd.doubleDataMut());
     }
     return {keel::move(swa), keel::move(swd)};
 }
@@ -356,12 +360,19 @@ Value modwt(const Value &x, keel::i32 n, keel::StringRef wname, keel::Allocator 
                              ValueType::DOUBLE, mr);
 
     auto fb = wavelet_filters(wname);
-    keel::wavelet::FilterBank kfb{keel::move(fb.Lo_D), keel::move(fb.Hi_D),
-                                  keel::move(fb.Lo_R), keel::move(fb.Hi_R)};
+    keel::wavelet::FilterBank kfb;
+    kfb.lo_d = keel::move(fb.Lo_D);
+    kfb.hi_d = keel::move(fb.Hi_D);
+    kfb.lo_r = keel::move(fb.Lo_R);
+    kfb.hi_r = keel::move(fb.Hi_R);
     keel::Array<keel::f64> xv(N, mr);
     for (keel::usize i = 0; i < N; ++i) xv[i] = x.elemAsDouble(i);
-    auto w = keel::wavelet::modwt(keel::ArrayRef<keel::f64>(xv.data(), N),
-                                  keel::as<keel::i32>(n), kfb, mr);
+    auto wRes = keel::wavelet::modwt(keel::ArrayRef<keel::f64>(xv.data(), N),
+                                     keel::as<keel::i32>(n), kfb, mr);
+    if (!wRes.is_ok())
+        throw Error("modwt: failed to compute MODWT",
+                    0, 0, "modwt", "", "numkit:modwt:failed");
+    const auto &w = wRes->w;
     Value out = Value::matrix(keel::as<keel::usize>(n + 1), N, ValueType::DOUBLE, mr);
     if (!w.empty()) keel::copy(w.begin(), w.end(), out.doubleDataMut());
     return out;
@@ -372,17 +383,23 @@ Value imodwt(const Value &swc, keel::StringRef wname, keel::Allocator *mr)
     imodwt_argcheck(swc);
     const keel::usize H = swc.dims().rows();
     const keel::usize N = swc.dims().cols();
-    const keel::usize levels = H - 1;
 
     auto fb = wavelet_filters(wname);
-    keel::wavelet::FilterBank kfb{keel::move(fb.Lo_D), keel::move(fb.Hi_D),
-                                  keel::move(fb.Lo_R), keel::move(fb.Hi_R)};
+    keel::wavelet::FilterBank kfb;
+    kfb.lo_d = keel::move(fb.Lo_D);
+    kfb.hi_d = keel::move(fb.Hi_D);
+    kfb.lo_r = keel::move(fb.Lo_R);
+    kfb.hi_r = keel::move(fb.Hi_R);
 
     const bool cplx = swc.type() == ValueType::COMPLEX;
     keel::Array<keel::f64> wR(H * N, mr);
     for (keel::usize i = 0; i < H * N; ++i)
         wR[i] = cplx ? swc.complexElem(i).real() : swc.elemAsDouble(i);
-    auto aR = keel::wavelet::imodwt(keel::ArrayRef<keel::f64>(wR.data(), H * N), levels, N, kfb, mr);
+    auto aRRes = keel::wavelet::imodwt(keel::MatRef<keel::f64>(wR.as_ref(), H, N), kfb, mr);
+    if (!aRRes.is_ok())
+        throw Error("imodwt: failed to reconstruct MODWT",
+                    0, 0, "imodwt", "", "numkit:imodwt:size");
+    const auto &aR = *aRRes;
 
     if (!cplx) {
         Value y = Value::matrix(1, N, swc.type(), mr);
@@ -393,7 +410,11 @@ Value imodwt(const Value &swc, keel::StringRef wname, keel::Allocator *mr)
     keel::Array<keel::f64> wI(H * N, mr);
     for (keel::usize i = 0; i < H * N; ++i)
         wI[i] = swc.complexElem(i).imag();
-    auto aI = keel::wavelet::imodwt(keel::ArrayRef<keel::f64>(wI.data(), H * N), levels, N, kfb, mr);
+    auto aIRes = keel::wavelet::imodwt(keel::MatRef<keel::f64>(wI.as_ref(), H, N), kfb, mr);
+    if (!aIRes.is_ok())
+        throw Error("imodwt: failed to reconstruct MODWT",
+                    0, 0, "imodwt", "", "numkit:imodwt:size");
+    const auto &aI = *aIRes;
     Value y = Value::complexMatrix(1, N, mr);
     for (keel::usize i = 0; i < N; ++i)
         y.complexDataMut()[i] = keel::c64(aR[i], aI[i]);

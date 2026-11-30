@@ -36,18 +36,18 @@ void wfilters_argcheck(keel::StringRef kind)
 } // anonymous
 
 FilterBank wavelet_filters(keel::StringRef name) {
-    keel::wavelet::FilterBank kfb;
-    if (!keel::wavelet::lookup_filters(name, kfb)) {
+    auto kfb = keel::wavelet::lookup_filters(name);
+    if (!kfb.is_ok()) {
         throw Error(keel::format("wfilters: unsupported wavelet name '{}' "
                                  "(try haar, db1..db10, sym2..sym10, coif1..coif5, "
                                  "bior1.1..bior6.8, rbio1.1..rbio6.8)", name),
                     0, 0, "wfilters", "", "numkit:wfilters:name");
     }
     FilterBank fb;
-    fb.Lo_D = keel::move(kfb.lo_d);
-    fb.Hi_D = keel::move(kfb.hi_d);
-    fb.Lo_R = keel::move(kfb.lo_r);
-    fb.Hi_R = keel::move(kfb.hi_r);
+    fb.Lo_D = keel::move(kfb->lo_d);
+    fb.Hi_D = keel::move(kfb->hi_d);
+    fb.Lo_R = keel::move(kfb->lo_r);
+    fb.Hi_R = keel::move(kfb->hi_r);
     return fb;
 }
 

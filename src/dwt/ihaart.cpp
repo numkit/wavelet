@@ -50,16 +50,18 @@ namespace {
 void ihaar_step_real(const keel::f64 *a, const keel::f64 *d, keel::usize H,
                      keel::f64 *out, bool integer)
 {
-    keel::wavelet::ihaar_step(keel::ArrayRef<keel::f64>(a, H),
-                              keel::ArrayRef<keel::f64>(d, H),
-                              keel::MutArrayRef<keel::f64>(out, 2 * H), integer);
+    (void)keel::wavelet::ihaar_step(keel::ArrayRef<keel::f64>(a, H),
+                                    keel::ArrayRef<keel::f64>(d, H), integer,
+                                    keel::MutArrayRef<keel::f64>(out, 2 * H));
 }
 
 void ihaar_step_cplx(const keel::c64 *a, const keel::f64 *d, keel::usize H, keel::c64 *out)
 {
-    keel::wavelet::ihaar_step_c64(keel::ArrayRef<keel::c64>(a, H),
-                                  keel::ArrayRef<keel::f64>(d, H),
-                                  keel::MutArrayRef<keel::c64>(out, 2 * H));
+    keel::Array<keel::c64> dc(H);
+    for (keel::usize i = 0; i < H; ++i) dc[i] = keel::c64(d[i], 0.0);
+    (void)keel::wavelet::ihaar_step(keel::ArrayRef<keel::c64>(a, H),
+                                    dc.as_ref(),
+                                    keel::MutArrayRef<keel::c64>(out, 2 * H));
 }
 
 // Pull a single detail level (length H × ncols) out of the user-supplied
@@ -240,14 +242,14 @@ Value ihaart(const Value &aV, const Value &dV, keel::i32 level, bool integer,
                               aSingle ? ValueType::SINGLE : vt, mr);
     if (aIsComplex) {
         keel::c64 *p = out.complexDataMut();
-        keel::copy_n(p, curC.data(), curC.size());
+        if (!curC.empty()) keel::copy_n(curC.data(), curC.size(), p);
     } else if (aSingle) {
         keel::f32 *p = out.singleDataMut();
         for (keel::usize i = 0; i < curR.size(); ++i)
             p[i] = keel::as<keel::f32>(curR[i]);
     } else {
         keel::f64 *p = out.doubleDataMut();
-        keel::copy_n(p, curR.data(), curR.size());
+        if (!curR.empty()) keel::copy_n(curR.data(), curR.size(), p);
     }
     return out;
 }

@@ -89,9 +89,15 @@ Value wrcoef_reconstruct_impl(keel::StringRef tl, const Value &c,
     keel::Array<keel::usize> lv(l.numel(), mr);
     for (keel::usize i = 0; i < l.numel(); ++i) lv[i] = keel::as<keel::usize>(l.elemAsDouble(i));
 
-    auto rec = keel::wavelet::wrcoef(tl == "d", cv, lv, Lo_R, Hi_R, keel::as<keel::i32>(n), mr);
+    const bool is_detail = (tl == "d");
+    const keel::i32 kLevel = (is_detail && n >= 1) ? (n - 1) : n;
+    auto recRes = keel::wavelet::wrcoef(cv, lv, Lo_R, Hi_R, is_detail, kLevel, mr);
+    if (!recRes.is_ok())
+        throw Error("wrcoef: failed to reconstruct branch",
+                    0, 0, "wrcoef", "", "numkit:wrcoef:cl");
+    const auto &rec = *recRes;
     Value r = Value::matrix(1, rec.size(), ValueType::DOUBLE, mr);
-    if (!rec.empty()) keel::copy_n(r.doubleDataMut(), rec.data(), rec.size());
+    if (!rec.empty()) keel::copy_n(rec.data(), rec.size(), r.doubleDataMut());
     return r;
 }
 

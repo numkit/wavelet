@@ -233,43 +233,32 @@ namespace detail {
 
 static keel::wavelet::ExtendMode mapExtendMode(keel::StringRef mode)
 {
-    if (mode == "sym" || mode == "symh")   return keel::wavelet::ExtendMode::kSym;
-    if (mode == "symw")                    return keel::wavelet::ExtendMode::kSymW;
-    if (mode == "asym" || mode == "asymh") return keel::wavelet::ExtendMode::kAsym;
-    if (mode == "asymw")                   return keel::wavelet::ExtendMode::kAsymW;
-    if (mode == "sp0")                     return keel::wavelet::ExtendMode::kSp0;
-    if (mode == "sp1" || mode == "spd")    return keel::wavelet::ExtendMode::kSp1;
-    if (mode == "per")                     return keel::wavelet::ExtendMode::kPer;
-    if (mode == "ppd")                     return keel::wavelet::ExtendMode::kPpd;
-    return keel::wavelet::ExtendMode::kZpd;
+    if (mode == "sym" || mode == "symh")   return keel::wavelet::ExtendMode::Sym;
+    if (mode == "symw")                    return keel::wavelet::ExtendMode::SymW;
+    if (mode == "asym" || mode == "asymh") return keel::wavelet::ExtendMode::Asym;
+    if (mode == "asymw")                   return keel::wavelet::ExtendMode::AsymW;
+    if (mode == "sp0")                     return keel::wavelet::ExtendMode::Sp0;
+    if (mode == "sp1" || mode == "spd")    return keel::wavelet::ExtendMode::Sp1;
+    if (mode == "per")                     return keel::wavelet::ExtendMode::Per;
+    if (mode == "ppd")                     return keel::wavelet::ExtendMode::Ppd;
+    return keel::wavelet::ExtendMode::Zpd;
 }
 
 static keel::wavelet::ExtendSide mapExtendSide(char side)
 {
-    if (side == 'l') return keel::wavelet::ExtendSide::kLeft;
-    if (side == 'r') return keel::wavelet::ExtendSide::kRight;
-    return keel::wavelet::ExtendSide::kBoth;
+    if (side == 'l') return keel::wavelet::ExtendSide::Left;
+    if (side == 'r') return keel::wavelet::ExtendSide::Right;
+    return keel::wavelet::ExtendSide::Both;
 }
 
 template <typename T>
 static keel::Array<T> extend1D(keel::ArrayRef<T> xv,
                                keel::i64 lf, char side,
-                               keel::StringRef mode);
-
-template <>
-keel::Array<keel::f64> extend1D<keel::f64>(keel::ArrayRef<keel::f64> xv,
-                                           keel::i64 lf, char side,
-                                           keel::StringRef mode)
+                               keel::StringRef mode)
 {
-    return keel::wavelet::wextend_1d(xv, lf, mapExtendSide(side), mapExtendMode(mode));
-}
-
-template <>
-keel::Array<keel::c64> extend1D<keel::c64>(keel::ArrayRef<keel::c64> xv,
-                                           keel::i64 lf, char side,
-                                           keel::StringRef mode)
-{
-    return keel::wavelet::wextend_1d_c64(xv, lf, mapExtendSide(side), mapExtendMode(mode));
+    auto res = keel::wavelet::wextend_1d(xv, lf, mapExtendSide(side), mapExtendMode(mode));
+    if (!res.is_ok()) return keel::Array<T>();
+    return keel::move(*res);
 }
 
 } // namespace detail

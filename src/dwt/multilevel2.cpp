@@ -22,12 +22,7 @@ namespace {
 keel::wavelet::FilterBank lookup_keel_fb(keel::StringRef wname, keel::Allocator *mr)
 {
     auto nfb = wavelet_filters(wname);
-    keel::wavelet::FilterBank kfb{
-        keel::Array<keel::f64>(mr),
-        keel::Array<keel::f64>(mr),
-        keel::Array<keel::f64>(mr),
-        keel::Array<keel::f64>(mr),
-    };
+    keel::wavelet::FilterBank kfb(mr);
     kfb.lo_d.assign(nfb.Lo_D);
     kfb.hi_d.assign(nfb.Hi_D);
     kfb.lo_r.assign(nfb.Lo_R);
@@ -84,10 +79,24 @@ Wavedec2Result wavedec2(const Value &X, keel::i32 n, keel::StringRef wname,
     auto fb = lookup_keel_fb(wname, mr);
     const keel::usize M = X.dims().rows();
     const keel::usize N = X.dims().cols();
+    if (M == 0 || N == 0) {
+        const keel::usize R = keel::as<keel::usize>(n) + 2;
+        Value S = Value::matrix(R, 2, ValueType::DOUBLE, mr);
+        keel::f64 *sd = S.doubleDataMut();
+        for (keel::usize i = 0; i + 1 < R; ++i) { sd[i] = 0.0; sd[R + i] = 0.0; }
+        sd[R - 1] = keel::as<keel::f64>(M);
+        sd[2 * R - 1] = keel::as<keel::f64>(N);
+        return { Value::matrix(1, 0, ValueType::DOUBLE, mr), keel::move(S) };
+    }
     keel::Array<keel::f64> xv(M * N, mr);
     for (keel::usize i = 0; i < M * N; ++i) xv[i] = X.elemAsDouble(i);
 
-    auto r = keel::wavelet::wavedec2(xv, M, N, keel::as<keel::i32>(n), fb, mr);
+    auto rRes = keel::wavelet::wavedec2(keel::MatRef<keel::f64>(xv.as_ref(), M, N),
+                                        keel::as<keel::i32>(n), fb, mr);
+    if (!rRes.is_ok())
+        throw Error("wavedec2: failed to decompose 2-D signal",
+                    0, 0, "wavedec2", "", "numkit:wavedec2:failed");
+    const auto &r = *rRes;
     const keel::usize R = r.s_rows.size();
     Value S = Value::matrix(R, 2, ValueType::DOUBLE, mr);
     keel::f64 *sd = S.doubleDataMut();
@@ -96,7 +105,7 @@ Wavedec2Result wavedec2(const Value &X, keel::i32 n, keel::StringRef wname,
         sd[R + i] = keel::as<keel::f64>(r.s_cols[i]);
     }
     Value c = Value::matrix(1, r.c.size(), ValueType::DOUBLE, mr);
-    if (!r.c.empty()) keel::copy_n(c.doubleDataMut(), r.c.data(), r.c.size());
+    if (!r.c.empty()) keel::copy_n(r.c.data(), r.c.size(), c.doubleDataMut());
     return { keel::move(c), keel::move(S) };
 }
 
@@ -119,9 +128,13 @@ static Value appcoef2_impl(const Value &C, const Value &S,
     keel::Array<keel::usize> sr(mr), sc(mr);
     readS(S, sr, sc);
 
-    auto r = keel::wavelet::appcoef2(cv, sr, sc, fb, keel::as<keel::i32>(level), mr);
+    auto rRes = keel::wavelet::appcoef2(cv, sr, sc, fb, keel::as<keel::i32>(level), mr);
+    if (!rRes.is_ok())
+        throw Error("appcoef2: C/S bounds mismatch",
+                    0, 0, "appcoef2", "", "numkit:appcoef2:size");
+    const auto &r = *rRes;
     Value m = Value::matrix(r.rows, r.cols, ValueType::DOUBLE, mr);
-    if (!r.out.empty()) keel::copy_n(m.doubleDataMut(), r.out.data(), r.out.size());
+    if (!r.out.empty()) keel::copy_n(r.out.data(), r.out.size(), m.doubleDataMut());
     return m;
 }
 
@@ -169,12 +182,17 @@ Value detcoef2(keel::StringRef type, const Value &C, const Value &S,
     if (C.type() == ValueType::DOUBLE) {
         keel::Array<keel::usize> sr(mr), sc(mr);
         readS(S, sr, sc);
-        auto r = keel::wavelet::detcoef2(
-            keel::from_underlying<keel::wavelet::Detail2D>(which),
+        auto rRes = keel::wavelet::detcoef2(
             keel::ArrayRef<keel::f64>(C.doubleData(), C.numel()),
-            sr, sc, keel::as<keel::i32>(level), mr);
+            sr, sc,
+            keel::from_underlying<keel::wavelet::Detail2D>(which),
+            keel::as<keel::i32>(level - 1), mr);
+        if (!rRes.is_ok())
+            throw Error("detcoef2: C/S bounds mismatch",
+                        0, 0, "detcoef2", "", "numkit:detcoef2:size");
+        const auto &r = *rRes;
         Value out = Value::matrix(r.rows, r.cols, ValueType::DOUBLE, mr);
-        if (!r.out.empty()) keel::copy_n(out.doubleDataMut(), r.out.data(), r.out.size());
+        if (!r.out.empty()) keel::copy_n(r.out.data(), r.out.size(), out.doubleDataMut());
         return out;
     }
 

@@ -39,9 +39,9 @@ gauswavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::i32 p, keel::Allocator
     Value pv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
 
-    keel::wavelet::gauswavf(lb, ub, keel::as<keel::i32>(p),
-                            keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), N),
-                            keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
+    (void)keel::wavelet::gauswavf(lb, ub, keel::as<keel::i32>(p),
+                                  keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), N),
+                                  keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
 }
 
@@ -53,9 +53,9 @@ cgauwavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::i32 p, keel::Allocator
     Value pv = Value::matrix(1, N, ValueType::COMPLEX, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
 
-    keel::wavelet::cgauwavf(lb, ub, keel::as<keel::i32>(p),
-                            keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
-                            keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N), mr);
+    (void)keel::wavelet::cgauwavf(lb, ub, keel::as<keel::i32>(p),
+                                  keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
+                                  keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N), mr);
     return {keel::move(pv), keel::move(xv)};
 }
 
