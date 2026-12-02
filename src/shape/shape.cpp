@@ -1,5 +1,5 @@
 // toolboxes/wavelet/src/shape/shape.cpp
-// Continuous wavelet shapes, centfrq, scal2frq, and cwt — delegated to keel::wavelet.
+// Continuous wavelet shapes, centfrq, scal2frq, and cwt — delegated to stem::wavelet.
 
 #include <keel/array.h>
 #include <keel/tuple.h>
@@ -12,7 +12,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
@@ -99,7 +99,7 @@ void scal2frq_argcheck(const Value &a, keel::StringRef wname, keel::f64 delta)
                     0, 0, "scal2frq", "", "numkit:scal2frq:invalidDelta");
 }
 
-keel::wavelet::CwtWavelet cwt_argcheck(const Value &x, keel::StringRef wname, keel::f64 fs,
+stem::wavelet::CwtWavelet cwt_argcheck(const Value &x, keel::StringRef wname, keel::f64 fs,
                                        keel::i32 voicesPerOctave, keel::f64 timeBandwidth, keel::f64 gamma,
                                        const Value &freqLimits)
 {
@@ -116,10 +116,10 @@ keel::wavelet::CwtWavelet cwt_argcheck(const Value &x, keel::StringRef wname, ke
     }
     keel::String wl(wname);
     wl.to_ascii_lower_in_place();
-    keel::wavelet::CwtWavelet wkind = keel::wavelet::CwtWavelet::Morse;
-    if (wl == "morse") wkind = keel::wavelet::CwtWavelet::Morse;
-    else if (wl == "amor") wkind = keel::wavelet::CwtWavelet::Amor;
-    else if (wl == "bump") wkind = keel::wavelet::CwtWavelet::Bump;
+    stem::wavelet::CwtWavelet wkind = stem::wavelet::CwtWavelet::Morse;
+    if (wl == "morse") wkind = stem::wavelet::CwtWavelet::Morse;
+    else if (wl == "amor") wkind = stem::wavelet::CwtWavelet::Amor;
+    else if (wl == "bump") wkind = stem::wavelet::CwtWavelet::Bump;
     else
         throw Error(keel::format("cwt: WAVELET must be 'morse', 'amor', or 'bump' (got '{}')", wname),
                     0, 0, "cwt", "", "numkit:cwt:invalidWavelet");
@@ -129,7 +129,7 @@ keel::wavelet::CwtWavelet cwt_argcheck(const Value &x, keel::StringRef wname, ke
     if (voicesPerOctave < 1 || voicesPerOctave > 48)
         throw Error("cwt: VoicesPerOctave must be an integer in [1, 48]",
                     0, 0, "cwt", "", "numkit:cwt:invalidVoicesPerOctave");
-    if (wkind == keel::wavelet::CwtWavelet::Morse) {
+    if (wkind == stem::wavelet::CwtWavelet::Morse) {
         if (!(gamma > 0.0) || !keel::is_finite(gamma))
             throw Error("cwt: gamma must be positive and finite",
                         0, 0, "cwt", "", "numkit:cwt:invalidGamma");
@@ -158,7 +158,7 @@ mexihat(keel::f64 lb, keel::f64 ub, keel::usize N, keel::Allocator *mr)
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    (void)keel::wavelet::mexihat(lb, ub,
+    (void)stem::wavelet::mexihat(lb, ub,
                                  keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), N),
                                  keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
@@ -170,7 +170,7 @@ morlet(keel::f64 lb, keel::f64 ub, keel::usize N, keel::Allocator *mr)
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    (void)keel::wavelet::morlet(lb, ub,
+    (void)stem::wavelet::morlet(lb, ub,
                                 keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), N),
                                 keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
@@ -183,7 +183,7 @@ shanwavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::f64 fb, keel::f64 fc, 
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::COMPLEX, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    (void)keel::wavelet::shanwavf(lb, ub, fb, fc,
+    (void)stem::wavelet::shanwavf(lb, ub, fb, fc,
                                   keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
                                   keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
@@ -196,7 +196,7 @@ cmorwavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::f64 fb, keel::f64 fc, 
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::COMPLEX, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    (void)keel::wavelet::cmorwavf(lb, ub, fb, fc,
+    (void)stem::wavelet::cmorwavf(lb, ub, fb, fc,
                                   keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
                                   keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
@@ -209,7 +209,7 @@ fbspwavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::i32 m, keel::f64 fb, k
     Value xv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1, N, ValueType::COMPLEX, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
-    (void)keel::wavelet::fbspwavf(lb, ub, keel::as<keel::i32>(m), fb, fc,
+    (void)stem::wavelet::fbspwavf(lb, ub, keel::as<keel::i32>(m), fb, fc,
                                   keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
                                   keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
@@ -219,7 +219,7 @@ Value meyeraux(const Value &x, keel::Allocator *mr)
 {
     meyeraux_argcheck(x);
     if (x.numel() == 1) {
-        const keel::f64 r = keel::wavelet::meyeraux(x.elemAsDouble(0));
+        const keel::f64 r = stem::wavelet::meyeraux(x.elemAsDouble(0));
         if (x.type() == ValueType::SINGLE) {
             Value out = Value::matrix(1, 1, ValueType::SINGLE, mr);
             out.singleDataMut()[0] = keel::as<keel::f32>(r);
@@ -229,7 +229,7 @@ Value meyeraux(const Value &x, keel::Allocator *mr)
     }
     Value out = internal::allocLike(x, x.type(), mr);
     for (keel::usize i = 0; i < x.numel(); ++i)
-        internal::storeElem(out, i, keel::wavelet::meyeraux(x.elemAsDouble(i)));
+        internal::storeElem(out, i, stem::wavelet::meyeraux(x.elemAsDouble(i)));
     return out;
 }
 
@@ -238,7 +238,7 @@ CentfrqResult centfrqGrid(keel::StringRef wname, keel::i32 iter,
                           keel::Allocator *mr)
 {
     centfrq_argcheck(wname, iter);
-    auto rRes = keel::wavelet::centfrq(wname, keel::as<keel::i32>(iter), withRecfreq, mr);
+    auto rRes = stem::wavelet::centfrq(wname, keel::as<keel::i32>(iter), withRecfreq, mr);
     if (!rRes.is_ok()) {
         throw Error(keel::format("centfrq: invalid or unsupported wavelet '{}'", wname),
                     0, 0, "centfrq", "", "numkit:centfrq:invalidWavelet");
@@ -295,7 +295,7 @@ CwtResult cwt(const Value &x,
     keel::Array<keel::f64> xv(N, mr);
     for (keel::usize i = 0; i < N; ++i) xv[i] = x.elemAsDouble(i);
 
-    keel::wavelet::CwtOptions opts;
+    stem::wavelet::CwtOptions opts;
     opts.wavelet = wkind;
     opts.voices_per_octave = keel::as<keel::i32>(voicesPerOctave);
     opts.time_bandwidth = timeBandwidth;
@@ -304,7 +304,7 @@ CwtResult cwt(const Value &x,
     opts.fmin = freqLimits.isEmpty() ? 0.0 : freqLimits.elemAsDouble(0);
     opts.fmax = freqLimits.isEmpty() ? 0.0 : freqLimits.elemAsDouble(1);
 
-    auto rRes = keel::wavelet::cwt(xv, fs, opts, mr);
+    auto rRes = stem::wavelet::cwt(xv, fs, opts, mr);
     if (!rRes.is_ok())
         throw Error("cwt: failed to compute continuous wavelet transform",
                     0, 0, "cwt", "", "numkit:cwt:failed");

@@ -19,7 +19,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <keel/string.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/dwt/multilevel.hpp>
 #include <numkit/wavelet/dwt/dwt.hpp>
 #include <numkit/wavelet/denoise/denoise.hpp>
@@ -108,10 +108,10 @@ void wpdec_argcheck(const Value &x, keel::i32 n)
 
 namespace {
 
-keel::wavelet::FilterBank lookup_keel_fb(keel::StringRef wname, keel::Allocator *mr)
+stem::wavelet::FilterBank lookup_keel_fb(keel::StringRef wname, keel::Allocator *mr)
 {
     auto nfb = wavelet_filters(wname);
-    keel::wavelet::FilterBank kfb(mr);
+    stem::wavelet::FilterBank kfb(mr);
     kfb.lo_d.assign(nfb.Lo_D);
     kfb.hi_d.assign(nfb.Hi_D);
     kfb.lo_r.assign(nfb.Lo_R);
@@ -142,7 +142,7 @@ wavedec(const Value &x, keel::i32 n, keel::StringRef wname,
         keel::zero_n(L.doubleDataMut(), Llen);
         return {Value::matrix(1, 0, ValueType::DOUBLE, mr), keel::move(L)};
     }
-    auto rRes = keel::wavelet::wavedec(xv, keel::as<keel::i32>(n), fb, mr);
+    auto rRes = stem::wavelet::wavedec(xv, keel::as<keel::i32>(n), fb, mr);
     if (!rRes.is_ok())
         throw Error("wavedec: failed to decompose signal",
                     0, 0, "wavedec", "", "numkit:wavedec:failed");
@@ -175,7 +175,7 @@ Value waverec(const Value &C, const Value &L, keel::StringRef wname,
     }
 
     auto fb = lookup_keel_fb(wname, mr);
-    auto recRes = keel::wavelet::waverec(Cv, lv, fb, mr);
+    auto recRes = stem::wavelet::waverec(Cv, lv, fb, mr);
     if (!recRes.is_ok())
         throw Error("waverec: C/L mismatch",
                     0, 0, "waverec", "", "numkit:waverec:bounds");
@@ -200,7 +200,7 @@ static Value appcoef_with_filters(const Value &C, const Value &L,
 
     auto Cv = vecFromValue(C, mr);
     auto lv = readL(L, mr);
-    auto recRes = keel::wavelet::appcoef(Cv, lv, Lo_R, Hi_R, keel::as<keel::i32>(level), mr);
+    auto recRes = stem::wavelet::appcoef(Cv, lv, Lo_R, Hi_R, keel::as<keel::i32>(level), mr);
     if (!recRes.is_ok())
         throw Error("appcoef: C/L bounds",
                     0, 0, "appcoef", "", "numkit:appcoef:bounds");
@@ -240,7 +240,7 @@ Value detcoef(const Value &C, const Value &L, keel::i32 level,
         throw Error("detcoef: C/L bounds",
                     0, 0, "detcoef", "", "numkit:detcoef:bounds");
 
-    auto dRes = keel::wavelet::detcoef(Cv, lv, keel::as<keel::i32>(level - 1), mr);
+    auto dRes = stem::wavelet::detcoef(Cv, lv, keel::as<keel::i32>(level - 1), mr);
     if (!dRes.is_ok())
         throw Error("detcoef: C/L bounds",
                     0, 0, "detcoef", "", "numkit:detcoef:bounds");
@@ -256,7 +256,7 @@ WenergyResult wenergy(const Value &C, const Value &L,
     const keel::usize nLev = lv.size() - 2;
 
     keel::Array<keel::f64> Ed(nLev, 0.0, mr);
-    const auto eaRes = keel::wavelet::wenergy(Cv, lv, Ed);
+    const auto eaRes = stem::wavelet::wenergy(Cv, lv, Ed);
     const keel::f64 ea = eaRes.is_ok() ? *eaRes : 0.0;
 
     WenergyResult out;
@@ -273,7 +273,7 @@ Value upcoef(keel::StringRef type, const Value &X, keel::StringRef wname,
     auto xv = vecFromValue(X, mr);
     if (xv.empty())
         return Value::matrix(1, 0, ValueType::DOUBLE, mr);
-    auto yRes = keel::wavelet::upcoef(xv, fb, type == "d", keel::as<keel::i32>(n),
+    auto yRes = stem::wavelet::upcoef(xv, fb, type == "d", keel::as<keel::i32>(n),
                                       keel::as<keel::i64>(len), mr);
     if (!yRes.is_ok())
         throw Error("upcoef: failed to upsample coefficients",

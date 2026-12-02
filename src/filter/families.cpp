@@ -30,7 +30,7 @@
 #include <keel/format.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/filter/families.hpp>
 #include <numkit/wavelet/filter/wfilters.hpp>
 
@@ -123,7 +123,7 @@ OrthfiltResult orthfilt(const Value &W, keel::Allocator *mr)
     const keel::usize N = W.numel();
     keel::Array<keel::f64> wv(N, mr);
     for (keel::usize k = 0; k < N; ++k) wv[k] = W.elemAsDouble(k);
-    auto fbRes = keel::wavelet::orthfilt(keel::ArrayRef<keel::f64>(wv.data(), N), mr);
+    auto fbRes = stem::wavelet::orthfilt(keel::ArrayRef<keel::f64>(wv.data(), N), mr);
     if (!fbRes.is_ok())
         throw Error("orthfilt: scaling filter sum must be finite and non-zero",
                     0, 0, "orthfilt", "", "numkit:orthfilt:sum");

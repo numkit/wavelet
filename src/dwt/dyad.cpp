@@ -6,7 +6,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <keel/utf8.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/dwt/dyad.hpp>
 #include <numkit/wavelet/filter/wfilters.hpp>
 
@@ -212,7 +212,7 @@ Value wmaxlev(const Value &N, keel::StringRef wname,
                     0, 0, "wmaxlev", "", "numkit:wmaxlev:filter");
 
     const keel::usize nmin_u = (Nmin > 0.0) ? keel::as<keel::usize>(Nmin) : 0;
-    const keel::f64 L = keel::as<keel::f64>(keel::wavelet::wmaxlev(nmin_u, Lf));
+    const keel::f64 L = keel::as<keel::f64>(stem::wavelet::wmaxlev(nmin_u, Lf));
     return Value::scalar(L, mr);
 }
 

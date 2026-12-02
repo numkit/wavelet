@@ -1,5 +1,5 @@
 // toolboxes/wavelet/src/dwt/dwt2.cpp
-// 2-D separable wavelet transform — Value adapter delegating to keel::wavelet::{dwt2, idwt2}.
+// 2-D separable wavelet transform — Value adapter delegating to stem::wavelet::{dwt2, idwt2}.
 
 #include <keel/array.h>
 #include <keel/algo.h>
@@ -8,7 +8,7 @@
 #include <keel/format.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/wavelet/dwt/dwt2.hpp>
@@ -20,10 +20,10 @@ namespace numkit::wavelet {
 
 namespace {
 
-keel::wavelet::FilterBank lookup_keel_fb(keel::StringRef wname, keel::Allocator *mr)
+stem::wavelet::FilterBank lookup_keel_fb(keel::StringRef wname, keel::Allocator *mr)
 {
     auto nfb = wavelet_filters(wname);
-    keel::wavelet::FilterBank kfb(mr);
+    stem::wavelet::FilterBank kfb(mr);
     kfb.lo_d.assign(nfb.Lo_D);
     kfb.hi_d.assign(nfb.Hi_D);
     kfb.lo_r.assign(nfb.Lo_R);
@@ -73,7 +73,7 @@ Dwt2Result dwt2(const Value &X, keel::StringRef wname,
     keel::Array<keel::f64> xv(M * N, mr);
     for (keel::usize i = 0; i < M * N; ++i) xv[i] = X.elemAsDouble(i);
 
-    auto rRes = keel::wavelet::dwt2(keel::MatRef<keel::f64>(xv.as_ref(), M, N), fb, mr);
+    auto rRes = stem::wavelet::dwt2(keel::MatRef<keel::f64>(xv.as_ref(), M, N), fb, mr);
     if (!rRes.is_ok())
         throw Error("dwt2: failed to compute 2-D DWT",
                     0, 0, "dwt2", "", "numkit:dwt2:failed");
@@ -137,7 +137,7 @@ Value idwt2(const Value &cA, const Value &cH,
                 for (keel::usize i = 0; i < nBand; ++i) b[k][i] = coefs[k]->complexElem(i).imag();
             }
         }
-        auto res = keel::wavelet::idwt2(
+        auto res = stem::wavelet::idwt2(
             keel::MatRef<keel::f64>(b[0].as_ref(), rows, cols),
             keel::MatRef<keel::f64>(b[1].as_ref(), rows, cols),
             keel::MatRef<keel::f64>(b[2].as_ref(), rows, cols),

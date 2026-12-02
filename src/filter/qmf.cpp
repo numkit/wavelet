@@ -7,7 +7,7 @@
 #include <keel/memory.h>
 #include <keel/complex.h>
 #include <keel/ref.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/filter/qmf.hpp>
 #include <numkit/wavelet/internal/type_gates.hpp>
 
@@ -105,7 +105,7 @@ Value qmf(const Value &x, keel::i32 p, keel::Allocator *mr)
     if (N == 0) return y;
     keel::Array<keel::f64> xv(N, mr);
     for (keel::usize k = 0; k < N; ++k) xv[k] = x.elemAsDouble(k);
-    (void)keel::wavelet::qmf(keel::ArrayRef<keel::f64>(xv.data(), N),
+    (void)stem::wavelet::qmf(keel::ArrayRef<keel::f64>(xv.data(), N),
                              keel::as<keel::i32>(p),
                              keel::MutArrayRef<keel::f64>(y.doubleDataMut(), N));
     return y;

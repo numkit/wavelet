@@ -1,12 +1,12 @@
 // toolboxes/wavelet/src/shape/gauss.cpp
-// Real and complex Gaussian wavelets (gauswavf / cgauwavf), delegated to keel::wavelet.
+// Real and complex Gaussian wavelets (gauswavf / cgauwavf), delegated to stem::wavelet.
 
 #include <keel/complex.h>
 #include <keel/tuple.h>
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/wavelet/shape/shape.hpp>
@@ -39,7 +39,7 @@ gauswavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::i32 p, keel::Allocator
     Value pv = Value::matrix(1, N, ValueType::DOUBLE, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
 
-    (void)keel::wavelet::gauswavf(lb, ub, keel::as<keel::i32>(p),
+    (void)stem::wavelet::gauswavf(lb, ub, keel::as<keel::i32>(p),
                                   keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), N),
                                   keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N));
     return {keel::move(pv), keel::move(xv)};
@@ -53,7 +53,7 @@ cgauwavf(keel::f64 lb, keel::f64 ub, keel::usize N, keel::i32 p, keel::Allocator
     Value pv = Value::matrix(1, N, ValueType::COMPLEX, mr);
     if (N == 0) return {keel::move(pv), keel::move(xv)};
 
-    (void)keel::wavelet::cgauwavf(lb, ub, keel::as<keel::i32>(p),
+    (void)stem::wavelet::cgauwavf(lb, ub, keel::as<keel::i32>(p),
                                   keel::MutArrayRef<keel::c64>(pv.complexDataMut(), N),
                                   keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), N), mr);
     return {keel::move(pv), keel::move(xv)};

@@ -34,7 +34,7 @@
 #include <keel/memory.h>
 #include <keel/ref.h>
 #include <keel/complex.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/dwt/haart.hpp>
 
 // Compute-only TU: Value substrate + Error, no engine. The haart builtin
@@ -49,14 +49,14 @@ namespace {
 
 keel::i32 max_haar_level(keel::usize N)
 {
-    return keel::as<keel::i32>(keel::wavelet::haar_max_level(N));
+    return keel::as<keel::i32>(stem::wavelet::haar_max_level(N));
 }
 
 void haar_step_real(const keel::f64 *x, keel::usize inLen, keel::f64 *a, keel::f64 *d,
                     bool integer)
 {
     const keel::usize H = inLen / 2;
-    (void)keel::wavelet::haar_step(keel::ArrayRef<keel::f64>(x, inLen), integer,
+    (void)stem::wavelet::haar_step(keel::ArrayRef<keel::f64>(x, inLen), integer,
                                    keel::MutArrayRef<keel::f64>(a, H),
                                    keel::MutArrayRef<keel::f64>(d, H));
 }
@@ -64,7 +64,7 @@ void haar_step_real(const keel::f64 *x, keel::usize inLen, keel::f64 *a, keel::f
 void haar_step_cplx(const keel::c64 *x, keel::usize inLen, keel::c64 *a, keel::c64 *d)
 {
     const keel::usize H = inLen / 2;
-    (void)keel::wavelet::haar_step(keel::ArrayRef<keel::c64>(x, inLen),
+    (void)stem::wavelet::haar_step(keel::ArrayRef<keel::c64>(x, inLen),
                                    keel::MutArrayRef<keel::c64>(a, H),
                                    keel::MutArrayRef<keel::c64>(d, H));
 }

@@ -1,5 +1,5 @@
 // toolboxes/wavelet/src/dwt/multilevel2.cpp
-// 2-D multilevel DWT — wavedec2 / waverec2 / appcoef2 / detcoef2, delegated to keel::wavelet.
+// 2-D multilevel DWT — wavedec2 / waverec2 / appcoef2 / detcoef2, delegated to stem::wavelet.
 
 #include <keel/array.h>
 #include <keel/algo.h>
@@ -7,7 +7,7 @@
 #include <keel/format.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/wavelet/dwt/multilevel2.hpp>
@@ -19,10 +19,10 @@ namespace numkit::wavelet {
 
 namespace {
 
-keel::wavelet::FilterBank lookup_keel_fb(keel::StringRef wname, keel::Allocator *mr)
+stem::wavelet::FilterBank lookup_keel_fb(keel::StringRef wname, keel::Allocator *mr)
 {
     auto nfb = wavelet_filters(wname);
-    keel::wavelet::FilterBank kfb(mr);
+    stem::wavelet::FilterBank kfb(mr);
     kfb.lo_d.assign(nfb.Lo_D);
     kfb.hi_d.assign(nfb.Hi_D);
     kfb.lo_r.assign(nfb.Lo_R);
@@ -91,7 +91,7 @@ Wavedec2Result wavedec2(const Value &X, keel::i32 n, keel::StringRef wname,
     keel::Array<keel::f64> xv(M * N, mr);
     for (keel::usize i = 0; i < M * N; ++i) xv[i] = X.elemAsDouble(i);
 
-    auto rRes = keel::wavelet::wavedec2(keel::MatRef<keel::f64>(xv.as_ref(), M, N),
+    auto rRes = stem::wavelet::wavedec2(keel::MatRef<keel::f64>(xv.as_ref(), M, N),
                                         keel::as<keel::i32>(n), fb, mr);
     if (!rRes.is_ok())
         throw Error("wavedec2: failed to decompose 2-D signal",
@@ -128,7 +128,7 @@ static Value appcoef2_impl(const Value &C, const Value &S,
     keel::Array<keel::usize> sr(mr), sc(mr);
     readS(S, sr, sc);
 
-    auto rRes = keel::wavelet::appcoef2(cv, sr, sc, fb, keel::as<keel::i32>(level), mr);
+    auto rRes = stem::wavelet::appcoef2(cv, sr, sc, fb, keel::as<keel::i32>(level), mr);
     if (!rRes.is_ok())
         throw Error("appcoef2: C/S bounds mismatch",
                     0, 0, "appcoef2", "", "numkit:appcoef2:size");
@@ -182,10 +182,10 @@ Value detcoef2(keel::StringRef type, const Value &C, const Value &S,
     if (C.type() == ValueType::DOUBLE) {
         keel::Array<keel::usize> sr(mr), sc(mr);
         readS(S, sr, sc);
-        auto rRes = keel::wavelet::detcoef2(
+        auto rRes = stem::wavelet::detcoef2(
             keel::ArrayRef<keel::f64>(C.doubleData(), C.numel()),
             sr, sc,
-            keel::from_underlying<keel::wavelet::Detail2D>(which),
+            keel::from_underlying<stem::wavelet::Detail2D>(which),
             keel::as<keel::i32>(level - 1), mr);
         if (!rRes.is_ok())
             throw Error("detcoef2: C/S bounds mismatch",

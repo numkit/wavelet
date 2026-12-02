@@ -1,13 +1,13 @@
 // toolboxes/wavelet/src/dwt/dwt.cpp
 // Single-level discrete wavelet transform and its inverse — Value adapter
-// delegating numerical transforms to keel::wavelet::{dwt, idwt}.
+// delegating numerical transforms to stem::wavelet::{dwt, idwt}.
 
 #include <keel/array.h>
 #include <keel/algo.h>
 #include <keel/core.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/dwt/dwt.hpp>
 #include <numkit/wavelet/filter/wfilters.hpp>
 
@@ -59,7 +59,7 @@ dwt_with_filters(const Value &x,
     keel::Array<keel::f64> xv(N, mr);
     for (keel::usize i = 0; i < N; ++i) xv[i] = x.elemAsDouble(i);
 
-    auto res = keel::wavelet::dwt(keel::ArrayRef<keel::f64>(xv.data(), N), Lo_D, Hi_D, mr);
+    auto res = stem::wavelet::dwt(keel::ArrayRef<keel::f64>(xv.data(), N), Lo_D, Hi_D, mr);
     if (!res.is_ok())
         throw Error("dwt: filter length < 2 or Lo_D/Hi_D length mismatch",
                     0, 0, "dwt", "", "numkit:dwt:filt");
@@ -108,7 +108,7 @@ Value idwt_with_filters(const Value &cA, const Value &cD,
     for (keel::usize i = 0; i < la; ++i) av[i] = cA.elemAsDouble(i);
     for (keel::usize i = 0; i < ld; ++i) dv[i] = cD.elemAsDouble(i);
 
-    auto recRes = keel::wavelet::idwt(keel::ArrayRef<keel::f64>(av.data(), la),
+    auto recRes = stem::wavelet::idwt(keel::ArrayRef<keel::f64>(av.data(), la),
                                       keel::ArrayRef<keel::f64>(dv.data(), ld),
                                       Lo_R, Hi_R, keel::as<keel::i64>(len), mr);
     if (!recRes.is_ok())

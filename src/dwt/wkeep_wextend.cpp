@@ -20,7 +20,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/dwt/wkeep_wextend.hpp>
 #include <numkit/wavelet/internal/type_gates.hpp>
 
@@ -231,24 +231,24 @@ Value wkeep(const Value &x, const Value &len, const Value &opt,
 
 namespace detail {
 
-static keel::wavelet::ExtendMode mapExtendMode(keel::StringRef mode)
+static stem::wavelet::ExtendMode mapExtendMode(keel::StringRef mode)
 {
-    if (mode == "sym" || mode == "symh")   return keel::wavelet::ExtendMode::Sym;
-    if (mode == "symw")                    return keel::wavelet::ExtendMode::SymW;
-    if (mode == "asym" || mode == "asymh") return keel::wavelet::ExtendMode::Asym;
-    if (mode == "asymw")                   return keel::wavelet::ExtendMode::AsymW;
-    if (mode == "sp0")                     return keel::wavelet::ExtendMode::Sp0;
-    if (mode == "sp1" || mode == "spd")    return keel::wavelet::ExtendMode::Sp1;
-    if (mode == "per")                     return keel::wavelet::ExtendMode::Per;
-    if (mode == "ppd")                     return keel::wavelet::ExtendMode::Ppd;
-    return keel::wavelet::ExtendMode::Zpd;
+    if (mode == "sym" || mode == "symh")   return stem::wavelet::ExtendMode::Sym;
+    if (mode == "symw")                    return stem::wavelet::ExtendMode::SymW;
+    if (mode == "asym" || mode == "asymh") return stem::wavelet::ExtendMode::Asym;
+    if (mode == "asymw")                   return stem::wavelet::ExtendMode::AsymW;
+    if (mode == "sp0")                     return stem::wavelet::ExtendMode::Sp0;
+    if (mode == "sp1" || mode == "spd")    return stem::wavelet::ExtendMode::Sp1;
+    if (mode == "per")                     return stem::wavelet::ExtendMode::Per;
+    if (mode == "ppd")                     return stem::wavelet::ExtendMode::Ppd;
+    return stem::wavelet::ExtendMode::Zpd;
 }
 
-static keel::wavelet::ExtendSide mapExtendSide(char side)
+static stem::wavelet::ExtendSide mapExtendSide(char side)
 {
-    if (side == 'l') return keel::wavelet::ExtendSide::Left;
-    if (side == 'r') return keel::wavelet::ExtendSide::Right;
-    return keel::wavelet::ExtendSide::Both;
+    if (side == 'l') return stem::wavelet::ExtendSide::Left;
+    if (side == 'r') return stem::wavelet::ExtendSide::Right;
+    return stem::wavelet::ExtendSide::Both;
 }
 
 template <typename T>
@@ -256,7 +256,7 @@ static keel::Array<T> extend1D(keel::ArrayRef<T> xv,
                                keel::i64 lf, char side,
                                keel::StringRef mode)
 {
-    auto res = keel::wavelet::wextend_1d(xv, lf, mapExtendSide(side), mapExtendMode(mode));
+    auto res = stem::wavelet::wextend_1d(xv, lf, mapExtendSide(side), mapExtendMode(mode));
     if (!res.is_ok()) return keel::Array<T>();
     return keel::move(*res);
 }

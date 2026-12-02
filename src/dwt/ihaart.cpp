@@ -33,7 +33,7 @@
 #include <keel/format.h>
 #include <keel/memory.h>
 #include <keel/complex.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/dwt/ihaart.hpp>
 #include <numkit/wavelet/internal/type_gates.hpp>
 
@@ -50,7 +50,7 @@ namespace {
 void ihaar_step_real(const keel::f64 *a, const keel::f64 *d, keel::usize H,
                      keel::f64 *out, bool integer)
 {
-    (void)keel::wavelet::ihaar_step(keel::ArrayRef<keel::f64>(a, H),
+    (void)stem::wavelet::ihaar_step(keel::ArrayRef<keel::f64>(a, H),
                                     keel::ArrayRef<keel::f64>(d, H), integer,
                                     keel::MutArrayRef<keel::f64>(out, 2 * H));
 }
@@ -59,7 +59,7 @@ void ihaar_step_cplx(const keel::c64 *a, const keel::f64 *d, keel::usize H, keel
 {
     keel::Array<keel::c64> dc(H);
     for (keel::usize i = 0; i < H; ++i) dc[i] = keel::c64(d[i], 0.0);
-    (void)keel::wavelet::ihaar_step(keel::ArrayRef<keel::c64>(a, H),
+    (void)stem::wavelet::ihaar_step(keel::ArrayRef<keel::c64>(a, H),
                                     dc.as_ref(),
                                     keel::MutArrayRef<keel::c64>(out, 2 * H));
 }

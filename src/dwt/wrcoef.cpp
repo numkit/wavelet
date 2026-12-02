@@ -1,5 +1,5 @@
 // toolboxes/wavelet/src/dwt/wrcoef.cpp
-// 1-D single-band reconstruction — wrcoef, delegated to keel::wavelet::wrcoef.
+// 1-D single-band reconstruction — wrcoef, delegated to stem::wavelet::wrcoef.
 
 #include <keel/array.h>
 #include <keel/algo.h>
@@ -9,7 +9,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
 #include <numkit/wavelet/dwt/multilevel.hpp>
@@ -91,7 +91,7 @@ Value wrcoef_reconstruct_impl(keel::StringRef tl, const Value &c,
 
     const bool is_detail = (tl == "d");
     const keel::i32 kLevel = (is_detail && n >= 1) ? (n - 1) : n;
-    auto recRes = keel::wavelet::wrcoef(cv, lv, Lo_R, Hi_R, is_detail, kLevel, mr);
+    auto recRes = stem::wavelet::wrcoef(cv, lv, Lo_R, Hi_R, is_detail, kLevel, mr);
     if (!recRes.is_ok())
         throw Error("wrcoef: failed to reconstruct branch",
                     0, 0, "wrcoef", "", "numkit:wrcoef:cl");

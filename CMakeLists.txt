@@ -114,20 +114,20 @@ if(NOT TARGET numkit_ops)
     endif()
 endif()
 
-# Dependency: keel::wavelet
-if(NOT TARGET keel::wavelet)
-    find_package(keel_wavelet QUIET CONFIG)
-    if(TARGET keel::keel_wavelet AND NOT TARGET keel::wavelet)
-        add_library(keel::wavelet ALIAS keel::keel_wavelet)
+# Dependency: stem::wavelet
+if(NOT TARGET stem::wavelet)
+    find_package(stem_wavelet QUIET CONFIG)
+    if(TARGET stem::stem_wavelet AND NOT TARGET stem::wavelet)
+        add_library(stem::wavelet ALIAS stem::stem_wavelet)
     endif()
 endif()
-if(NOT TARGET keel::wavelet)
-    set(KEEL_WAVELET_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_WAVELET)
-        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/wavelet/CMakeLists.txt")
-            set(FETCHCONTENT_SOURCE_DIR_KEEL_WAVELET "${CMAKE_CURRENT_SOURCE_DIR}/../../../keelcpp/wavelet" CACHE PATH "Local keel_wavelet checkout")
-        elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/wavelet/CMakeLists.txt")
-            set(FETCHCONTENT_SOURCE_DIR_KEEL_WAVELET "${CMAKE_CURRENT_SOURCE_DIR}/../../keelcpp/wavelet" CACHE PATH "Local keel_wavelet checkout")
+if(NOT TARGET stem::wavelet)
+    set(STEM_WAVELET_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_STEM_WAVELET)
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/wavelet/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_STEM_WAVELET "${CMAKE_CURRENT_SOURCE_DIR}/../../../stemcpp/wavelet" CACHE PATH "Local stem_wavelet checkout")
+        elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/wavelet/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_STEM_WAVELET "${CMAKE_CURRENT_SOURCE_DIR}/../../stemcpp/wavelet" CACHE PATH "Local stem_wavelet checkout")
         endif()
     endif()
     if(NOT DEFINED FETCHCONTENT_SOURCE_DIR_KEEL_FFT)
@@ -138,11 +138,11 @@ if(NOT TARGET keel::wavelet)
         endif()
     endif()
     FetchContent_Declare(
-        keel_wavelet
-        GIT_REPOSITORY https://github.com/keelcpp/wavelet.git
-        GIT_TAG        e699951f259dc49accd2056684c369aa58164681
+        stem_wavelet
+        GIT_REPOSITORY https://github.com/stemcpp/wavelet.git
+        GIT_TAG        4c56d1b0894e0d1de810b29ccfab9cb0a24a178f
     )
-    FetchContent_MakeAvailable(keel_wavelet)
+    FetchContent_MakeAvailable(stem_wavelet)
 endif()
 
 file(GLOB_RECURSE WAVELET_COMPUTE_SOURCES
@@ -177,7 +177,7 @@ target_include_directories(numkit_wavelet_core
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(numkit_wavelet_core PUBLIC numkit_value numkit_sys numkit_ops keel::wavelet)
+target_link_libraries(numkit_wavelet_core PUBLIC numkit_value numkit_sys numkit_ops stem::wavelet)
 
 if(NUMKIT_WITH_SIMD)
     target_compile_definitions(numkit_wavelet_core PUBLIC NUMKIT_WITH_SIMD=1)

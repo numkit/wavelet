@@ -15,7 +15,7 @@
 #include <keel/ref.h>
 #include <keel/string.h>
 #include <keel/utf8.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/denoise/denoise.hpp>
 #include <numkit/wavelet/dwt/multilevel.hpp>
 #include <numkit/wavelet/dwt/dwt.hpp>     // ddencmp: 1-level dwt noise estimate
@@ -186,7 +186,7 @@ Value wnoisest(const Value &C, const Value &L, const Value &S, keel::Allocator *
         const keel::i32 level = keel::as<keel::i32>(S.elemAsDouble(i));
         Value cD = detcoef(C, L, level, mr);
         auto v = vecFromValue(cD, mr);
-        const auto sigRes = keel::wavelet::noise_sigma_mad(
+        const auto sigRes = stem::wavelet::noise_sigma_mad(
             keel::ArrayRef<keel::f64>(v.data(), v.size()), mr);
         od[i] = sigRes.is_ok() ? *sigRes : 0.0;
     }
@@ -205,13 +205,13 @@ Value wdenoise(const Value &x, keel::i32 level, keel::StringRef wname, keel::All
     }
     const keel::StringRef w = wname.empty() ? keel::StringRef("sym4") : wname;
     auto fb = wavelet_filters(w);
-    keel::wavelet::FilterBank kfb;
+    stem::wavelet::FilterBank kfb;
     kfb.lo_d = keel::move(fb.Lo_D);
     kfb.hi_d = keel::move(fb.Hi_D);
     kfb.lo_r = keel::move(fb.Lo_R);
     kfb.hi_r = keel::move(fb.Hi_R);
     auto xv = vecFromValue(x, mr);
-    auto recRes = keel::wavelet::denoise_visushrink(
+    auto recRes = stem::wavelet::denoise_visushrink(
         keel::ArrayRef<keel::f64>(xv.data(), xv.size()),
         keel::as<keel::i32>(level), kfb, mr);
     if (!recRes.is_ok())
@@ -228,12 +228,12 @@ Value wentropy(const Value &X, keel::StringRef type, keel::f64 param,
 {
     const keel::String t = wentropy_argcheck(type, param);
     auto x = vecFromValue(X, mr);
-    keel::wavelet::EntropyKind kind = keel::wavelet::EntropyKind::Norm;
-    if (t == "shannon") kind = keel::wavelet::EntropyKind::Shannon;
-    else if (t == "log energy" || t == "logenergy") kind = keel::wavelet::EntropyKind::LogEnergy;
-    else if (t == "threshold") kind = keel::wavelet::EntropyKind::Threshold;
-    else if (t == "sure") kind = keel::wavelet::EntropyKind::Sure;
-    const keel::f64 e = keel::wavelet::entropy(keel::ArrayRef<keel::f64>(x.data(), x.size()), kind, param);
+    stem::wavelet::EntropyKind kind = stem::wavelet::EntropyKind::Norm;
+    if (t == "shannon") kind = stem::wavelet::EntropyKind::Shannon;
+    else if (t == "log energy" || t == "logenergy") kind = stem::wavelet::EntropyKind::LogEnergy;
+    else if (t == "threshold") kind = stem::wavelet::EntropyKind::Threshold;
+    else if (t == "sure") kind = stem::wavelet::EntropyKind::Sure;
+    const keel::f64 e = stem::wavelet::entropy(keel::ArrayRef<keel::f64>(x.data(), x.size()), kind, param);
     return Value::scalar(e, mr);
 }
 

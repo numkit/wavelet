@@ -1,13 +1,13 @@
 // toolboxes/wavelet/src/filter/wfilters.cpp
 //
 // Wavelet filter-bank lookup and wfilters() Value adapter delegating to
-// keel::wavelet::lookup_filters.
+// stem::wavelet::lookup_filters.
 
 #include <keel/format.h>
 #include <keel/algo.h>
 #include <keel/memory.h>
 #include <keel/ref.h>
-#include <keel/wavelet.h>
+#include <stem/wavelet.h>
 #include <numkit/wavelet/filter/wfilters.hpp>
 
 #include <numkit/value/argcheck.hpp>
@@ -36,7 +36,7 @@ void wfilters_argcheck(keel::StringRef kind)
 } // anonymous
 
 FilterBank wavelet_filters(keel::StringRef name) {
-    auto kfb = keel::wavelet::lookup_filters(name);
+    auto kfb = stem::wavelet::lookup_filters(name);
     if (!kfb.is_ok()) {
         throw Error(keel::format("wfilters: unsupported wavelet name '{}' "
                                  "(try haar, db1..db10, sym2..sym10, coif1..coif5, "
