@@ -40,12 +40,7 @@ namespace numkit::wavelet::internal {
 /// Render "2x3x4" for got-clauses.
 inline keel::String shapeOf(const Value &v)
 {
-    const Dims &d = v.dims();
-    keel::String s = keel::format("{}", d.dim(0));
-    for (keel::i32 k = 1; k < d.ndim(); ++k) {
-        keel::format_into(s, "x{}", d.dim(k));
-    }
-    return s;
+    return v.shapeString();
 }
 
 /// Per-entry accepted-class masks, each named after its probe family.
@@ -197,29 +192,23 @@ inline void storeElem(Value &out, keel::usize i, keel::f64 x)
 inline Value allocLike(const Value &like, ValueType target,
                        keel::Allocator *mr = nullptr)
 {
-    const Dims &d = like.dims();
-    return d.is3D()
-        ? Value::matrix3d(d.rows(), d.cols(), d.pages(), target, mr)
-        : Value::matrix(d.rows(), d.cols(), target, mr);
+    return Value::forDims(like.dims(), target, mr);
 }
 
 /// @brief Copy `src` into a fresh array of the SAME class and shape —
 /// the class-preserving "return x unchanged" of the probed wkeep /
 /// wextend semantics (invalid LEN returns x, loc 'n' returns x).
 inline Value copyInClass(const Value &src,
-                         keel::Allocator *mr = nullptr)
+                         keel::Allocator * /*mr*/ = nullptr)
 {
-    if (src.type() == ValueType::COMPLEX) {
-        Value out = Value::complexMatrix(src.dims().rows(), src.dims().cols(), mr);
-        if (src.isSingleComplex()) out.setSingleComplex(true);
-        const keel::c64 *sd = src.complexData();
-        keel::c64 *od = out.complexDataMut();
-        for (keel::usize i = 0; i < src.numel(); ++i) od[i] = sd[i];
-        return out;
-    }
-    Value out = allocLike(src, src.type(), mr);
-    for (keel::usize i = 0; i < src.numel(); ++i)
-        storeElem(out, i, src.elemAsDouble(i));
+    return src;
+}
+
+/// @brief Copy all elements of `v` into a flat `f64` array using SIMD conversion.
+inline keel::Array<keel::f64> readDoubleVec(const Value &v, keel::Allocator *mr = nullptr)
+{
+    keel::Array<keel::f64> out(v.numel(), mr);
+    v.copyAsDouble(out.as_mut_ref());
     return out;
 }
 

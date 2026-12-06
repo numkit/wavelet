@@ -16,6 +16,7 @@
 #include <keel/string.h>
 #include <keel/utf8.h>
 #include <numkit/wavelet/dwt/dwt.hpp>
+#include <numkit/wavelet/internal/type_gates.hpp>
 
 #include <numkit/sys/plugin.hpp>   // CallContext, ctx.engine->resource()
 #include <numkit/value/argcheck.hpp>
@@ -27,10 +28,7 @@ namespace detail {
 
 // Read a Value (numeric vector) into a flat double buffer.
 static keel::Array<keel::f64> readVec(const Value &v, keel::Allocator *mr) {
-    const keel::usize n = v.numel();
-    keel::Array<keel::f64> out(n, mr);
-    for (keel::usize i = 0; i < n; ++i) out[i] = v.elemAsDouble(i);
-    return out;
+    return internal::readDoubleVec(v, mr);
 }
 
 // Walk trailing N-V pairs starting at args[start]; returns true if a

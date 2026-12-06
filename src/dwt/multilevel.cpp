@@ -24,6 +24,7 @@
 #include <numkit/wavelet/dwt/dwt.hpp>
 #include <numkit/wavelet/denoise/denoise.hpp>
 #include <numkit/wavelet/filter/wfilters.hpp>
+#include <numkit/wavelet/internal/type_gates.hpp>
 
 // Compute-only TU: Value substrate + Error, no engine. The wavedec /
 // waverec / appcoef / detcoef builtins (CallContext wrappers) live in
@@ -38,15 +39,11 @@ namespace {
 
 Value rowFromVec(keel::ArrayRef<keel::f64> v,
                  keel::Allocator *mr) {
-    Value r = Value::matrix(1, v.size(), ValueType::DOUBLE, mr);
-    if (!v.empty()) keel::copy(v.begin(), v.end(), r.doubleDataMut());
-    return r;
+    return Value::fromRow(v, mr);
 }
 
 keel::Array<keel::f64> vecFromValue(const Value &v, keel::Allocator *mr = nullptr) {
-    keel::Array<keel::f64> out(v.numel(), mr);
-    for (keel::usize i = 0; i < v.numel(); ++i) out[i] = v.elemAsDouble(i);
-    return out;
+    return internal::readDoubleVec(v, mr);
 }
 
 void wavedec_argcheck(keel::i32 n)

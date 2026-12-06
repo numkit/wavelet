@@ -44,9 +44,7 @@ keel::f64 median_abs(keel::Array<keel::f64> v) {
 }
 
 keel::Array<keel::f64> vecFromValue(const Value &v, keel::Allocator *mr = nullptr) {
-    keel::Array<keel::f64> out(v.numel(), mr);
-    for (keel::usize i = 0; i < v.numel(); ++i) out[i] = v.elemAsDouble(i);
-    return out;
+    return internal::readDoubleVec(v, mr);
 }
 
 void wthresh_argcheck(const Value &X, keel::StringRef sorh, const Value &T)

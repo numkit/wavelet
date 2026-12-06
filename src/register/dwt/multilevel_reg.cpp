@@ -84,9 +84,8 @@ void appcoef_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/, keel::MutA
         if ((!v.isNumeric() && !v.isLogical()) || v.isComplex())
             throw Error("appcoef: filter coefficients must be real numeric",
                         0, 0, "appcoef", "", "numkit:appcoef:inputType");
-        const keel::usize n = v.numel();
-        keel::Array<keel::f64> out(n);
-        for (keel::usize i = 0; i < n; ++i) out[i] = v.elemAsDouble(i);
+        keel::Array<keel::f64> out(v.numel());
+        v.copyAsDouble(out.as_mut_ref());
         return out;
     };
 

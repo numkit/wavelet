@@ -13,6 +13,7 @@
 #include <keel/format.h>
 #include <keel/ref.h>
 #include <keel/string.h>
+#include <numkit/wavelet/internal/type_gates.hpp>
 #include <numkit/wavelet/swt/swt.hpp>
 
 #include <numkit/sys/plugin.hpp>   // CallContext, ctx.engine->resource()
@@ -35,10 +36,7 @@ static keel::Array<keel::f64> extractFilterVec(const Value &v, const char *fn) {
         (v.dims().rows() != 1 && v.dims().cols() != 1))
         throw Error(keel::format("{}: expected real numeric filter vector", fn),
                     0, 0, fn, "", keel::format("numkit:{}:filter", fn));
-    const keel::usize n = v.numel();
-    keel::Array<keel::f64> out(n);
-    for (keel::usize i = 0; i < n; ++i) out[i] = v.elemAsDouble(i);
-    return out;
+    return internal::readDoubleVec(v);
 }
 
 void swt_reg(keel::ArrayRef<Value> args, keel::usize nargout, keel::MutArrayRef<Value> outs,

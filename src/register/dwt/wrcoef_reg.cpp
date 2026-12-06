@@ -55,7 +55,7 @@ void wrcoef_reg(keel::ArrayRef<Value> args, keel::usize /*nargout*/,
         }
         auto read_vec = [](const Value &v) {
             keel::Array<keel::f64> out(v.numel());
-            for (keel::usize i = 0; i < v.numel(); ++i) out[i] = v.elemAsDouble(i);
+            v.copyAsDouble(out.as_mut_ref());
             return out;
         };
         const keel::i32 n = (args.size() >= 6) ? parse_level(args[5]) : -1;
