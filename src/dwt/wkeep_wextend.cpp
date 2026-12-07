@@ -10,6 +10,7 @@
 // error); wextend's LOC letters map l/u → start, r/d → end, b → both,
 // n → no extension, anything else → both.
 
+#include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/algo.h>
 #include <keel/math.h>
@@ -152,23 +153,36 @@ Value wkeep(const Value &x, const Value &len, const Value &opt,
                         0, 0, "wkeep", "", "numkit:wkeep:range");
 
         const bool cplx = x.type() == ValueType::COMPLEX;
-        Value y = cplx ? Value::complexMatrix(keel::as<keel::usize>(R),
-                                              keel::as<keel::usize>(C), mr)
-                       : Value::matrix(keel::as<keel::usize>(R),
-                                       keel::as<keel::usize>(C), x.type(), mr);
+        const keel::usize outR = keel::as<keel::usize>(R);
+        const keel::usize outC = keel::as<keel::usize>(C);
+        const keel::usize outN = outR * outC;
+        Value y = cplx ? Value::complexMatrix(outR, outC, mr)
+                       : Value::matrix(outR, outC, x.type(), mr);
         if (cplx && x.isSingleComplex()) y.setSingleComplex(true);
-        if (R == 0 || C == 0) return y;
-        for (keel::i64 c = 0; c < C; ++c) {
-            const keel::usize srcC = keel::as<keel::usize>(fc1 - 1 + c);
-            for (keel::i64 r = 0; r < R; ++r) {
-                const keel::usize srcR = keel::as<keel::usize>(fr1 - 1 + r);
-                const keel::usize src = srcC * rows + srcR;
-                const keel::usize dst = keel::as<keel::usize>(c) * keel::as<keel::usize>(R)
-                                 + keel::as<keel::usize>(r);
-                if (cplx) y.complexDataMut()[dst] = x.complexElem(src);
-                else internal::storeElem(y, dst, x.elemAsDouble(src));
-            }
+        if (outN == 0) return y;
+        const keel::usize firstR = keel::as<keel::usize>(fr1 - 1);
+        const keel::usize firstC = keel::as<keel::usize>(fc1 - 1);
+        if (cplx) {
+            stem::wavelet::wkeep_2d_submatrix<keel::c64>(
+                keel::MatRef<keel::c64>(keel::ArrayRef<keel::c64>(x.complexData(), rows * cols), rows, cols),
+                firstR, firstC,
+                keel::MutMatRef<keel::c64>(keel::MutArrayRef<keel::c64>(y.complexDataMut(), outN), outR, outC));
+            return y;
         }
+        auto scratch = keel::get_scratch(mr);
+        if (x.type() == ValueType::DOUBLE) {
+            stem::wavelet::wkeep_2d_submatrix<keel::f64>(
+                keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols),
+                firstR, firstC,
+                keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outN), outR, outC));
+            return y;
+        }
+        keel::Array<keel::f64> sub(outN, scratch.allocator());
+        stem::wavelet::wkeep_2d_submatrix<keel::f64>(
+            keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols),
+            firstR, firstC,
+            keel::MutMatRef<keel::f64>(sub.as_mut_ref(), outR, outC));
+        for (keel::usize i = 0; i < outN; ++i) internal::storeElem(y, i, sub[i]);
         return y;
     }
 
@@ -403,132 +417,70 @@ Value wextend(const Value &type, keel::StringRef modeRaw, const Value &x,
     }
     if (sideRows == 'n' && sideCols == 'n')
         return internal::copyInClass(x, mr);
+    auto scratch = keel::get_scratch(mr);
     if (dim == 1) {
-        // A single axis: the LOC letter addresses it directly.
-        const char side = sideRows;               // 'l'/'r'/'b' ('n' handled)
+        const char side = sideRows;
         keel::usize rows, cols;
         readShape(x, rows, cols);
-        const keel::usize N = rows * cols;
         const bool col = isCol(rows, cols);
         const bool cplx = x.type() == ValueType::COMPLEX;
-        keel::usize outN = 0;
-        Value y;
         if (cplx) {
-            keel::Array<keel::c64> xv(N);
-            for (keel::usize i = 0; i < N; ++i) xv[i] = x.complexElem(i);
-            keel::Array<keel::c64> ext = detail::extend1D<keel::c64>(xv, lfRows, side, mode);
-            outN = ext.size();
+            keel::Array<keel::c64> ext = detail::extend1D<keel::c64>(
+                x.viewComplex(scratch), lfRows, side, mode);
             keel::usize outRows, outCols;
-            outShape(col, outN, outRows, outCols);
-            y = Value::complexMatrix(outRows, outCols, mr);
+            outShape(col, ext.size(), outRows, outCols);
+            Value y = Value::complexMatrix(outRows, outCols, mr);
             if (x.isSingleComplex()) y.setSingleComplex(true);
             keel::copy(ext.begin(), ext.end(), y.complexDataMut());
             return y;
         }
-        keel::Array<keel::f64> xv(N);
-        for (keel::usize i = 0; i < N; ++i) xv[i] = x.elemAsDouble(i);
-        keel::Array<keel::f64> ext = detail::extend1D<keel::f64>(xv, lfRows, side, mode);
-        outN = ext.size();
+        keel::Array<keel::f64> ext = detail::extend1D<keel::f64>(
+            x.viewDouble(scratch), lfRows, side, mode);
         keel::usize outRows, outCols;
-        outShape(col, outN, outRows, outCols);
-        y = Value::matrix(outRows, outCols, x.type(), mr);
-        for (keel::usize i = 0; i < outN; ++i)
-            internal::storeElem(y, i, ext[i]);
+        outShape(col, ext.size(), outRows, outCols);
+        Value y = Value::matrix(outRows, outCols, x.type(), mr);
+        if (x.type() == ValueType::DOUBLE) {
+            keel::copy(ext.begin(), ext.end(), y.doubleDataMut());
+        } else {
+            for (keel::usize i = 0; i < ext.size(); ++i)
+                internal::storeElem(y, i, ext[i]);
+        }
         return y;
     }
 
-    // 2-D matrix path (type=2 / '2d' / 'ar' / 'ac'). Work on a row-major
-    // buffer of the input's element flavour, extend each axis in turn,
-    // materialise once in the input's class.
     keel::usize rows, cols;
     readShape(x, rows, cols);
     const bool cplx = x.type() == ValueType::COMPLEX;
-    const char sideR = sideRows == 'n' ? 0 : sideRows;
-    const char sideC = sideCols == 'n' ? 0 : sideCols;
-    const keel::i64 lfR = sideR ? lfRows : 0;
-    const keel::i64 lfC = sideC ? lfCols : 0;
+    const bool doExtR = extRows && (sideRows != 'n');
+    const bool doExtC = extCols && (sideCols != 'n');
+    const auto sideREnum = detail::mapExtendSide(sideRows == 'n' ? 'b' : sideRows);
+    const auto sideCEnum = detail::mapExtendSide(sideCols == 'n' ? 'b' : sideCols);
+    const auto modeEnum = detail::mapExtendMode(mode);
 
     if (!cplx) {
-        keel::Array<keel::f64> data(rows * cols);
-        for (keel::usize r = 0; r < rows; ++r)
-            for (keel::usize c = 0; c < cols; ++c)
-                data[r * cols + c] = x.elemAsDouble(c * rows + r);
-
-        if (extRows && lfR > 0 && cols > 0) {
-            keel::Array<keel::Array<keel::f64>> ext_col;
-            ext_col.reserve(cols);
-            keel::Array<keel::f64> col_v(rows);
-            for (keel::usize c = 0; c < cols; ++c) {
-                for (keel::usize r = 0; r < rows; ++r) col_v[r] = data[r * cols + c];
-                ext_col.push_back(detail::extend1D<keel::f64>(col_v, lfR, sideR, mode));
-            }
-            const keel::usize newRows = ext_col[0].size();
-            data.resize(newRows * cols);
-            for (keel::usize c = 0; c < cols; ++c)
-                for (keel::usize r = 0; r < newRows; ++r)
-                    data[r * cols + c] = ext_col[c][r];
-            rows = newRows;
+        auto extRes = stem::wavelet::wextend_2d(
+            keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols),
+            doExtR ? lfRows : 0, doExtC ? lfCols : 0, doExtR, doExtC,
+            sideREnum, sideCEnum, modeEnum, scratch.allocator());
+        const auto &res = *extRes;
+        Value y = Value::matrix(res.rows, res.cols, x.type(), mr);
+        if (x.type() == ValueType::DOUBLE) {
+            keel::copy(res.data.begin(), res.data.end(), y.doubleDataMut());
+        } else {
+            for (keel::usize i = 0; i < res.data.size(); ++i)
+                internal::storeElem(y, i, res.data[i]);
         }
-        if (extCols && lfC > 0 && rows > 0) {
-            keel::Array<keel::Array<keel::f64>> ext_row;
-            ext_row.reserve(rows);
-            for (keel::usize r = 0; r < rows; ++r)
-                ext_row.push_back(detail::extend1D<keel::f64>(
-                    keel::ArrayRef<keel::f64>(data.data() + r * cols, cols),
-                    lfC, sideC, mode));
-            const keel::usize newCols = ext_row[0].size();
-            data.resize(rows * newCols);
-            for (keel::usize r = 0; r < rows; ++r)
-                for (keel::usize c = 0; c < newCols; ++c)
-                    data[r * newCols + c] = ext_row[r][c];
-            cols = newCols;
-        }
-
-        Value y = Value::matrix(rows, cols, x.type(), mr);
-        for (keel::usize c = 0; c < cols; ++c)
-            for (keel::usize r = 0; r < rows; ++r)
-                internal::storeElem(y, c * rows + r, data[r * cols + c]);
         return y;
     }
 
-    keel::Array<keel::c64> data(rows * cols);
-    for (keel::usize r = 0; r < rows; ++r)
-        for (keel::usize c = 0; c < cols; ++c)
-            data[r * cols + c] = x.complexElem(c * rows + r);
-    if (extRows && lfR > 0 && cols > 0) {
-        keel::Array<keel::Array<keel::c64>> ext_col;
-        ext_col.reserve(cols);
-        keel::Array<keel::c64> col_v(rows);
-        for (keel::usize c = 0; c < cols; ++c) {
-            for (keel::usize r = 0; r < rows; ++r) col_v[r] = data[r * cols + c];
-            ext_col.push_back(detail::extend1D<keel::c64>(col_v, lfR, sideR, mode));
-        }
-        const keel::usize newRows = ext_col[0].size();
-        data.resize(newRows * cols);
-        for (keel::usize c = 0; c < cols; ++c)
-            for (keel::usize r = 0; r < newRows; ++r)
-                data[r * cols + c] = ext_col[c][r];
-        rows = newRows;
-    }
-    if (extCols && lfC > 0 && rows > 0) {
-        keel::Array<keel::Array<keel::c64>> ext_row;
-        ext_row.reserve(rows);
-        for (keel::usize r = 0; r < rows; ++r)
-            ext_row.push_back(detail::extend1D<keel::c64>(
-                keel::ArrayRef<keel::c64>(data.data() + r * cols, cols),
-                lfC, sideC, mode));
-        const keel::usize newCols = ext_row[0].size();
-        data.resize(rows * newCols);
-        for (keel::usize r = 0; r < rows; ++r)
-            for (keel::usize c = 0; c < newCols; ++c)
-                data[r * newCols + c] = ext_row[r][c];
-        cols = newCols;
-    }
-    Value y = Value::complexMatrix(rows, cols, mr);
+    auto extRes = stem::wavelet::wextend_2d(
+        keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols),
+        doExtR ? lfRows : 0, doExtC ? lfCols : 0, doExtR, doExtC,
+        sideREnum, sideCEnum, modeEnum, scratch.allocator());
+    const auto &res = *extRes;
+    Value y = Value::complexMatrix(res.rows, res.cols, mr);
     if (x.isSingleComplex()) y.setSingleComplex(true);
-    for (keel::usize c = 0; c < cols; ++c)
-        for (keel::usize r = 0; r < rows; ++r)
-            y.complexDataMut()[c * rows + r] = data[r * cols + c];
+    keel::copy(res.data.begin(), res.data.end(), y.complexDataMut());
     return y;
 }
 

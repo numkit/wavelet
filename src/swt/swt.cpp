@@ -23,6 +23,7 @@
 //   row 1..n : details   (level 1 = finest, level n = coarsest)
 //   row n+1  : approximation at level n
 
+#include <keel/arena.h>
 #include <keel/array.h>
 #include <keel/algo.h>
 #include <keel/core.h>
@@ -31,13 +32,12 @@
 #include <keel/complex.h>
 #include <keel/ref.h>
 #include <keel/string.h>
+#include <keel/vmath.h>
 #include <stem/wavelet.h>
 #include <numkit/wavelet/swt/swt.hpp>
 #include <numkit/wavelet/filter/wfilters.hpp>
 #include <numkit/wavelet/internal/type_gates.hpp>
 
-// Compute-only TU: Value substrate + Error, no engine. The swt / iswt /
-// modwt / imodwt builtins (CallContext wrappers) live in swt/swt_reg.cpp.
 #include <numkit/value/value.hpp>
 #include <numkit/value/error.hpp>
 
@@ -99,10 +99,8 @@ keel::Pair<Value, Value> swtAD(const Value &x, keel::i32 n,
                 Value::matrix(keel::as<keel::usize>(n), 0, ValueType::DOUBLE, mr)};
     }
 
-    keel::Array<keel::f64> xv(N, mr);
-    for (keel::usize i = 0; i < N; ++i) xv[i] = x.elemAsDouble(i);
-    auto resR = stem::wavelet::swt_ad(keel::ArrayRef<keel::f64>(xv.data(), N),
-                                      keel::as<keel::i32>(n), Lo_D, Hi_D, mr);
+    auto scratch = keel::get_scratch(mr);
+    auto resR = stem::wavelet::swt_ad(x.viewDouble(scratch), keel::as<keel::i32>(n), Lo_D, Hi_D, mr);
     if (!resR.is_ok())
         throw Error("swt: signal length must be divisible by 2^n",
                     0, 0, "swt", "", "numkit:swt:size");
@@ -140,11 +138,12 @@ Value swt(const Value &x, keel::i32 n, keel::ArrayRef<keel::f64> Lo_D,
     Value out = Value::matrix(keel::as<keel::usize>(n + 1), N,
                               ValueType::DOUBLE, mr);
     keel::f64 *od = out.doubleDataMut();
-    for (keel::usize r = 0; r < H; ++r)
-        for (keel::usize c = 0; c < N; ++c)
-            od[c * (H + 1) + r] = swd.elemAsDouble(c * H + r);
-    for (keel::usize c = 0; c < N; ++c)
-        od[c * (H + 1) + H] = swa.elemAsDouble(c * H + H - 1);
+    const keel::f64 *dd = swd.doubleData();
+    const keel::f64 *ad = swa.doubleData();
+    for (keel::usize c = 0; c < N; ++c) {
+        keel::copy(dd + c * H, dd + (c + 1) * H, od + c * (H + 1));
+        od[c * (H + 1) + H] = ad[c * H + H - 1];
+    }
     return out;
 }
 
@@ -156,20 +155,6 @@ Value swt(const Value &x, keel::i32 n, keel::StringRef wname, keel::Allocator *m
 
 namespace {
 
-// Exact port of the reference's phase-decomposed inverse (iswt.m):
-// walk levels coarsest→finest; at level k (1-based) each of the
-// 2^(k-1) stride-2^(k-1) phases reconstructs via two 'per'-mode
-// sub-reconstructions (even / odd positions of the phase), averaged
-// with a 0.5 factor and stored back into the running approximation.
-// The store is an ARRAY ASSIGNMENT: for integer classes it rounds
-// half-away-from-zero and saturates per element per phase, and for
-// single it narrows to float — this is the reference's integer
-// wavelet arithmetic (verified on R2025b crafted uint8/int8/uint16
-// cases; a plain double-then-cast kernel diverges from level 2 on).
-//
-// aRow: 1×N last-approximation row; its class drives the per-phase
-// store rounding and the result class. dSrc: matrix whose rows
-// 0..n-1 are the detail coefficients (level 1 = finest).
 Value iswtPhase(Value aRow, const Value &dSrc, keel::usize n,
                 keel::ArrayRef<keel::f64> LoR,
                 keel::ArrayRef<keel::f64> HiR,
@@ -177,7 +162,6 @@ Value iswtPhase(Value aRow, const Value &dSrc, keel::usize n,
 {
     const keel::usize H = dSrc.dims().rows();
     const keel::usize N = aRow.numel();
-    // N >= 2^n: the deepest level works on N/2^n samples per phase.
     {
         keel::usize need = 1;
         for (keel::usize k = 0; k < n; ++k) {
@@ -193,74 +177,40 @@ Value iswtPhase(Value aRow, const Value &dSrc, keel::usize n,
     if (N == 0)
         return Value::matrix(1, 0, ValueType::DOUBLE, mr);
 
-    const keel::usize lf = LoR.size();
-    const keel::usize ext = lf / 2;
+    const keel::usize ext = LoR.size() / 2;
     Value a = keel::move(aRow);
-
-    // upconvLOC: dyadup(x,0,1) → 'per' extend by lf/2 → full conv →
-    // keep l samples from 0-based index lf-1 (wkeep1(y,l,lf)).
-    auto upconvv = [&](keel::ArrayRef<keel::f64> x,
-                       keel::ArrayRef<keel::f64> f, keel::usize l) {
-        const keel::usize m = x.size();
-        const keel::usize un = 2 * m;             // always even → no odd-dup
-        if (ext > un)
-            throw Error(keel::format("iswt: the 'per' extension of a length-{} "
-                                     "subsequence by {} samples exceeds its length "
-                                     "(wavelet filter too long for {} columns at {} rows).",
-                                     un, ext, N, H),
-                        0, 0, "iswt", "", "numkit:iswt:badsubscript");
-        const keel::usize en = un + 2 * ext;
-        keel::Array<keel::f64> e(en, 0.0);
-        for (keel::usize i = 0; i < m; ++i) e[ext + 2 * i] = x[i];
-        for (keel::usize i = 0; i < ext; ++i) {
-            e[i] = e[ext + ((i + un) - (ext % un)) % un];  // wrap back
-            e[ext + un + i] = e[ext + (i % un)];           // wrap fwd
-        }
-        keel::Array<keel::f64> c(en + lf - 1, 0.0);
-        for (keel::usize i = 0; i < en; ++i) {
-            const keel::f64 v = e[i];
-            if (v == 0.0) continue;         // dyadup zeros contribute 0
-            for (keel::usize j = 0; j < lf; ++j) c[i + j] += v * f[j];
-        }
-        keel::Array<keel::f64> out(l, 0.0);
-        for (keel::usize i = 0; i < l; ++i) out[i] = c[lf - 1 + i];
-        return out;
-    };
-
-    // idwtLOC: sum of the two band reconstructions; shift=-1 rotates
-    // right by one ([y(end), y(1:end-1)]).
-    auto idwtLOCv = [&](keel::ArrayRef<keel::f64> xa,
-                        keel::ArrayRef<keel::f64> xd,
-                        keel::usize l, bool shift) {
-        auto y1 = upconvv(xa, LoR, l);
-        auto y2 = upconvv(xd, HiR, l);
-        if (shift) {
-            const keel::f64 last = y1[l - 1] + y2[l - 1];
-            for (keel::usize i = l; i > 1; --i) y1[i - 1] = y1[i - 2] + y2[i - 2];
-            y1[0] = last;
-        } else {
-            for (keel::usize i = 0; i < l; ++i) y1[i] += y2[i];
-        }
-        return y1;
-    };
+    auto scratch = keel::get_scratch(mr);
+    const auto dv = dSrc.viewDouble(scratch);
 
     for (keel::usize k = n; k >= 1; --k) {
         const keel::usize step = keel::as<keel::usize>(1) << (k - 1);
         for (keel::usize first = 1; first <= step; ++first) {
             const keel::usize lon = (N - first) / step + 1;
             const keel::usize mE = (lon + 1) / 2, mO = lon / 2;
-            keel::Array<keel::f64> ae(mE), de(mE), ao(mO), doo(mO);
-            for (keel::usize j = 0; j < lon; ++j) {
-                const keel::usize col = first - 1 + j * step;
-                const keel::f64 dv = dSrc.elemAsDouble(col * H + (k - 1));
-                if (j % 2 == 0) { ae[j / 2] = a.elemAsDouble(col); de[j / 2] = dv; }
-                else            { ao[j / 2] = a.elemAsDouble(col); doo[j / 2] = dv; }
+            if (ext > 2 * mE || ext > 2 * mO) {
+                const keel::usize un = (ext > 2 * mE) ? (2 * mE) : (2 * mO);
+                throw Error(keel::format("iswt: the 'per' extension of a length-{} "
+                                         "subsequence by {} samples exceeds its length "
+                                         "(wavelet filter too long for {} columns at {} rows).",
+                                         un, ext, N, H),
+                            0, 0, "iswt", "", "numkit:iswt:badsubscript");
             }
-            auto x1 = idwtLOCv(ae, de, lon, false);
-            auto x2 = idwtLOCv(ao, doo, lon, true);
+            keel::Array<keel::f64> ae(mE, 0.0, scratch.allocator());
+            keel::Array<keel::f64> de(mE, 0.0, scratch.allocator());
+            keel::Array<keel::f64> ao(mO, 0.0, scratch.allocator());
+            keel::Array<keel::f64> doo(mO, 0.0, scratch.allocator());
+            keel::Array<keel::f64> phaseOut(lon, 0.0, scratch.allocator());
             for (keel::usize j = 0; j < lon; ++j) {
                 const keel::usize col = first - 1 + j * step;
-                internal::storeElem(a, col, 0.5 * (x1[j] + x2[j]));
+                const keel::f64 dval = dv[col * H + (k - 1)];
+                if (j % 2 == 0) { ae[j / 2] = a.elemAsDouble(col); de[j / 2] = dval; }
+                else            { ao[j / 2] = a.elemAsDouble(col); doo[j / 2] = dval; }
+            }
+            (void)stem::wavelet::iswt_phase_step(
+                ae.as_ref(), de.as_ref(), ao.as_ref(), doo.as_ref(), LoR, HiR,
+                phaseOut.as_mut_ref(), scratch.allocator());
+            for (keel::usize j = 0; j < lon; ++j) {
+                internal::storeElem(a, first - 1 + j * step, phaseOut[j]);
             }
         }
     }
@@ -284,9 +234,11 @@ Value iswt(const Value &swc, keel::ArrayRef<keel::f64> Lo_R,
         return internal::copyInClass(swc, mr);      // identity (0 levels)
     const keel::usize n = H - 1;
 
+    auto scratch = keel::get_scratch(mr);
+    const auto sv = swc.viewDouble(scratch);
     Value aRow = Value::matrix(1, N, swc.type(), mr);
     for (keel::usize c = 0; c < N; ++c)
-        internal::storeElem(aRow, c, swc.elemAsDouble(c * H + n));
+        internal::storeElem(aRow, c, sv[c * H + n]);
     return iswtPhase(keel::move(aRow), swc, n, Lo_R, Hi_R, mr);
 }
 
@@ -318,10 +270,12 @@ Value iswt(const Value &swa, const Value &swd,
     const keel::usize n = swd.dims().rows();
     const keel::usize N = swd.dims().cols();
 
+    auto scratch = keel::get_scratch(mr);
+    const auto av = swa.viewDouble(scratch);
     Value aRow = Value::matrix(1, N, swa.type(), mr);
     const keel::usize aH = swa.dims().rows();
     for (keel::usize c = 0; c < N; ++c)
-        internal::storeElem(aRow, c, swa.elemAsDouble(c * aH + aH - 1));
+        internal::storeElem(aRow, c, av[c * aH + aH - 1]);
     if (n == 0)
         return aRow;
     return iswtPhase(keel::move(aRow), swd, n, Lo_R, Hi_R, mr);
@@ -333,23 +287,6 @@ Value iswt(const Value &swa, const Value &swd, keel::StringRef wname,
     auto fb = wavelet_filters(wname);
     return iswt(swa, swd, fb.Lo_R, fb.Hi_R, mr);
 }
-
-// ════════════════════════════════════════════════════════════════════
-// modwt / imodwt — maximal-overlap DWT
-// ════════════════════════════════════════════════════════════════════
-//
-// MODWT is structurally identical to SWT but uses energy-preserving
-// filters h̃ = Lo_D/√2 and g̃ = Hi_D/√2. The /√2 normalisation per
-// level absorbs the factor-2 redundancy that SWT pushes into the
-// inverse, so the inverse here is simply two correlations summed
-// (no /2 factor).
-//
-// Output layout (n+1) × N:
-//   row 1..n : wavelet coefficients W_j (level 1 = finest)
-//   row n+1  : scaling coefficients V_n
-//
-// Unlike SWT, MODWT does NOT require N to divide 2ⁿ — the transform
-// is shift-invariant and works for any N.
 
 Value modwt(const Value &x, keel::i32 n, keel::StringRef wname, keel::Allocator *mr)
 {
@@ -365,10 +302,8 @@ Value modwt(const Value &x, keel::i32 n, keel::StringRef wname, keel::Allocator 
     kfb.hi_d = keel::move(fb.Hi_D);
     kfb.lo_r = keel::move(fb.Lo_R);
     kfb.hi_r = keel::move(fb.Hi_R);
-    keel::Array<keel::f64> xv(N, mr);
-    for (keel::usize i = 0; i < N; ++i) xv[i] = x.elemAsDouble(i);
-    auto wRes = stem::wavelet::modwt(keel::ArrayRef<keel::f64>(xv.data(), N),
-                                     keel::as<keel::i32>(n), kfb, mr);
+    auto scratch = keel::get_scratch(mr);
+    auto wRes = stem::wavelet::modwt(x.viewDouble(scratch), keel::as<keel::i32>(n), kfb, mr);
     if (!wRes.is_ok())
         throw Error("modwt: failed to compute MODWT",
                     0, 0, "modwt", "", "numkit:modwt:failed");
@@ -383,6 +318,7 @@ Value imodwt(const Value &swc, keel::StringRef wname, keel::Allocator *mr)
     imodwt_argcheck(swc);
     const keel::usize H = swc.dims().rows();
     const keel::usize N = swc.dims().cols();
+    const keel::usize total = H * N;
 
     auto fb = wavelet_filters(wname);
     stem::wavelet::FilterBank kfb;
@@ -391,33 +327,31 @@ Value imodwt(const Value &swc, keel::StringRef wname, keel::Allocator *mr)
     kfb.lo_r = keel::move(fb.Lo_R);
     kfb.hi_r = keel::move(fb.Hi_R);
 
+    auto scratch = keel::get_scratch(mr);
     const bool cplx = swc.type() == ValueType::COMPLEX;
-    keel::Array<keel::f64> wR(H * N, mr);
-    for (keel::usize i = 0; i < H * N; ++i)
-        wR[i] = cplx ? swc.complexElem(i).real() : swc.elemAsDouble(i);
-    auto aRRes = stem::wavelet::imodwt(keel::MatRef<keel::f64>(wR.as_ref(), H, N), kfb, mr);
-    if (!aRRes.is_ok())
-        throw Error("imodwt: failed to reconstruct MODWT",
-                    0, 0, "imodwt", "", "numkit:imodwt:size");
-    const auto &aR = *aRRes;
-
     if (!cplx) {
+        auto aRRes = stem::wavelet::imodwt(keel::MatRef<keel::f64>(swc.viewDouble(scratch), H, N), kfb, mr);
+        if (!aRRes.is_ok())
+            throw Error("imodwt: failed to reconstruct MODWT",
+                        0, 0, "imodwt", "", "numkit:imodwt:size");
+        const auto &aR = *aRRes;
         Value y = Value::matrix(1, N, swc.type(), mr);
         for (keel::usize i = 0; i < N; ++i)
             internal::storeElem(y, i, aR[i]);
         return y;
     }
-    keel::Array<keel::f64> wI(H * N, mr);
-    for (keel::usize i = 0; i < H * N; ++i)
-        wI[i] = swc.complexElem(i).imag();
+
+    keel::Array<keel::f64> wR(total, scratch.allocator());
+    keel::Array<keel::f64> wI(total, scratch.allocator());
+    keel::vmath::real(swc.complexData(), wR.data(), total);
+    keel::vmath::imag(swc.complexData(), wI.data(), total);
+    auto aRRes = stem::wavelet::imodwt(keel::MatRef<keel::f64>(wR.as_ref(), H, N), kfb, mr);
     auto aIRes = stem::wavelet::imodwt(keel::MatRef<keel::f64>(wI.as_ref(), H, N), kfb, mr);
-    if (!aIRes.is_ok())
+    if (!aRRes.is_ok() || !aIRes.is_ok())
         throw Error("imodwt: failed to reconstruct MODWT",
                     0, 0, "imodwt", "", "numkit:imodwt:size");
-    const auto &aI = *aIRes;
     Value y = Value::complexMatrix(1, N, mr);
-    for (keel::usize i = 0; i < N; ++i)
-        y.complexDataMut()[i] = keel::c64(aR[i], aI[i]);
+    keel::vmath::pack_complex(aRRes->data(), aIRes->data(), y.complexDataMut(), N);
     return y;
 }
 
