@@ -5,7 +5,7 @@
 // functions directly; reference values match the script-level
 // wrev_test.cpp / qmf_test.cpp guards (MATLAB R2025b).
 
-#include <numkit/wavelet/filter/qmf.hpp>
+#include <numkit/wavelet.hpp>
 #include <numkit/core/standard_engine.hpp>
 
 #include <gtest/gtest.h>
@@ -55,11 +55,11 @@ TEST(QmfWrevPublicApi, Qmf)
     EXPECT_DOUBLE_EQ(y.doubleData()[1], -4.0);
     EXPECT_DOUBLE_EQ(y.doubleData()[4], 1.0);
     // parity p = 1 negates the whole result
-    Value y1 = wavelet::qmf(qvar(e, "[1 2 3 4 5]", "x1"), 1, e.allocator());
+    Value y1 = wavelet::qmf(qvar(e, "[1 2 3 4 5]", "x1"), Value::scalar(1.0), e.allocator());
     EXPECT_DOUBLE_EQ(y1.doubleData()[0], -5.0);
     EXPECT_DOUBLE_EQ(y1.doubleData()[1], 4.0);
     // column preserves shape
-    Value yc = wavelet::qmf(qvar(e, "[1;2;3]", "xc"), 0, e.allocator());
+    Value yc = wavelet::qmf(qvar(e, "[1;2;3]", "xc"), Value::scalar(0.0), e.allocator());
     EXPECT_EQ(yc.dims().rows(), 3u);
     EXPECT_EQ(yc.dims().cols(), 1u);
     EXPECT_DOUBLE_EQ(yc.doubleData()[0], 3.0);

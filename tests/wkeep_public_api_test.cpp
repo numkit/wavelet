@@ -4,7 +4,7 @@
 // public Value-polymorphic entry numkit::wavelet::wkeep (1-D keep + 2-D
 // sub-matrix extraction). Reference values match wkeep_test.cpp / MATLAB.
 
-#include <numkit/wavelet/dwt/wkeep_wextend.hpp>
+#include <numkit/wavelet.hpp>
 #include <numkit/core/standard_engine.hpp>
 
 #include <gtest/gtest.h>

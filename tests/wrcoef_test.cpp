@@ -3,7 +3,7 @@
 // Backfill gtest for toolboxes/wavelet/src/dwt/wrcoef.cpp::wrcoef.
 
 #include <numkit/core/standard_engine.hpp>
-#include <numkit/wavelet/dwt/multilevel.hpp>
+#include <numkit/wavelet.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;
@@ -64,9 +64,9 @@ TEST_F(WrcoefTest, DetailLevelZeroRejected)
     EXPECT_THROW(eval("wrcoef('d', c, l, 'haar', 0);"), numkit::Error);
     const Value c = *engine.getVariable("c");
     const Value l = *engine.getVariable("l");
-    EXPECT_THROW(wavelet::wrcoef("x", c, l, "haar", 1, engine.allocator()), numkit::Error);
-    EXPECT_THROW(wavelet::wrcoef("a", c, l, "haar", -2, engine.allocator()), numkit::Error);
-    Value aUpper = wavelet::wrcoef("A", c, l, "haar", 3, engine.allocator());
+    EXPECT_THROW(wavelet::wrcoef(Value::fromString("x"), c, l, Value::fromString("haar"), Value::scalar(1.0), Value(), engine.allocator()), numkit::Error);
+    EXPECT_THROW(wavelet::wrcoef(Value::fromString("a"), c, l, Value::fromString("haar"), Value::scalar(-2.0), Value(), engine.allocator()), numkit::Error);
+    Value aUpper = wavelet::wrcoef(Value::fromString("A"), c, l, Value::fromString("haar"), Value::scalar(3.0), Value(), engine.allocator());
     EXPECT_DOUBLE_EQ(aUpper.elemAsDouble(0), 4.5);
 }
 

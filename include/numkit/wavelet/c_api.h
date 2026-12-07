@@ -5,7 +5,7 @@
  * Supports both:
  *   1. Pre-resolved O(1) dispatch (`numkit_wavelet_resolve` + `numkit_wavelet_invoke`)
  *      with zero string hashing on the hot path.
- *   2. Dynamic name/method dispatch (`numkit_wavelet_call`) for MATLAB overloads,
+ *   2. Dynamic name/method dispatch (`numkit_wavelet_call`) for dynamic overloads,
  *      Name-Value pairs, and toolbox object methods.
  */
 #ifndef NUMKIT_WAVELET_C_API_H
@@ -17,19 +17,21 @@
 extern "C" {
 #endif
 
-#if defined(_WIN32) || defined(__CYGWIN__)
-#  if defined(NUMKIT_PLUGIN_BUILD)
-#    define NUMKIT_WAVELET_API __declspec(dllexport)
-#  elif defined(NUMKIT_WAVELET_STATIC)
-#    define NUMKIT_WAVELET_API
+#ifndef NUMKIT_WAVELET_API
+#  if defined(_WIN32) || defined(__CYGWIN__)
+#    if defined(NUMKIT_PLUGIN_BUILD)
+#      define NUMKIT_WAVELET_API __declspec(dllexport)
+#    elif defined(NUMKIT_WAVELET_STATIC)
+#      define NUMKIT_WAVELET_API
+#    else
+#      define NUMKIT_WAVELET_API __declspec(dllimport)
+#    endif
 #  else
-#    define NUMKIT_WAVELET_API __declspec(dllimport)
-#  endif
-#else
-#  if defined(__GNUC__) && __GNUC__ >= 4
-#    define NUMKIT_WAVELET_API __attribute__((visibility("default")))
-#  else
-#    define NUMKIT_WAVELET_API
+#    if defined(__GNUC__) && __GNUC__ >= 4
+#      define NUMKIT_WAVELET_API __attribute__((visibility("default")))
+#    else
+#      define NUMKIT_WAVELET_API
+#    endif
 #  endif
 #endif
 
@@ -42,7 +44,7 @@ NUMKIT_WAVELET_API numkit_wavelet_ctx *numkit_wavelet_ctx_create(numkit_error *e
 /* Destroy `wavelet` toolbox context and release its resources. */
 NUMKIT_WAVELET_API void numkit_wavelet_ctx_destroy(numkit_wavelet_ctx *ctx);
 
-/* Seed the `wavelet` context's random number stream (MATLAB `rng(seed)` semantics). */
+/* Seed the `wavelet` context's random number stream (`rng(seed)` semantics). */
 NUMKIT_WAVELET_API void numkit_wavelet_seed_rng(numkit_wavelet_ctx *ctx, uint64_t seed);
 
 /* Return 1 if function `name` is registered in `wavelet`, 0 otherwise. */

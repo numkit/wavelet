@@ -145,53 +145,21 @@ if(NOT TARGET stem::wavelet)
     FetchContent_MakeAvailable(stem_wavelet)
 endif()
 
-file(GLOB_RECURSE WAVELET_COMPUTE_SOURCES
-    "src/denoise/*.cpp"
-    "src/dwt/*.cpp"
-    "src/filter/*.cpp"
-    "src/shape/*.cpp"
-    "src/swt/*.cpp"
+set(WAVELET_SOURCES
+    src/c_api.cpp
+    src/denoise_wp.cpp
+    src/dwt.cpp
+    src/dwt2.cpp
+    src/extend.cpp
+    src/filters.cpp
+    src/haar.cpp
+    src/module.cpp
+    src/shape.cpp
+    src/swt.cpp
 )
-
-file(GLOB_RECURSE WAVELET_PLUGIN_SOURCES
-    "src/register/*.cpp"
-    "src/module.cpp"
-    "src/c_api.cpp"
-)
-
-if(NOT NUMKIT_WITH_SIMD)
-    list(FILTER WAVELET_COMPUTE_SOURCES EXCLUDE REGEX ".*_highway\\.cpp$")
-else()
-    list(FILTER WAVELET_COMPUTE_SOURCES EXCLUDE REGEX ".*_portable\\.cpp$")
-endif()
-
-add_library(numkit_wavelet_core STATIC ${WAVELET_COMPUTE_SOURCES})
-add_library(numkit::wavelet_core ALIAS numkit_wavelet_core)
-set_target_properties(numkit_wavelet_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-target_include_directories(numkit_wavelet_core
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
-
-target_link_libraries(numkit_wavelet_core PUBLIC numkit_value numkit_sys numkit_ops stem::wavelet)
-
-if(NUMKIT_WITH_SIMD)
-    target_compile_definitions(numkit_wavelet_core PUBLIC NUMKIT_WITH_SIMD=1)
-    target_link_libraries(numkit_wavelet_core PRIVATE hwy hwy_contrib)
-endif()
-
-if(MSVC)
-    target_compile_options(numkit_wavelet_core PRIVATE /W4 /MP /bigobj)
-else()
-    target_compile_options(numkit_wavelet_core PRIVATE -Wall -Wextra -fPIC)
-endif()
 
 # Shared plugin module
-add_library(numkit_wavelet SHARED ${WAVELET_PLUGIN_SOURCES})
+add_library(numkit_wavelet SHARED ${WAVELET_SOURCES})
 add_library(numkit::wavelet ALIAS numkit_wavelet)
 
 target_compile_definitions(numkit_wavelet PRIVATE NUMKIT_PLUGIN_BUILD=1)
@@ -204,7 +172,10 @@ target_include_directories(numkit_wavelet
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(numkit_wavelet PUBLIC numkit_wavelet_core numkit_value_c)
+target_link_libraries(numkit_wavelet
+    PUBLIC numkit_value numkit_sys numkit_ops numkit_value_c
+    PRIVATE stem::wavelet
+)
 if(APPLE)
     set_target_properties(numkit_wavelet PROPERTIES
         BUILD_RPATH "@loader_path;@loader_path/..;@loader_path/../../lib;@loader_path/../../../lib"
@@ -290,7 +261,7 @@ if(NUMKIT_BUILD_TESTS AND CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests
     )
     target_link_libraries(numkit_wavelet_test PRIVATE
-        numkit_wavelet_core
+        numkit_wavelet
         numkit
         GTest::gtest_main
     )

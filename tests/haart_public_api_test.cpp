@@ -6,8 +6,7 @@
 
 #include <keel/core.h>
 #include <keel/math.h>
-#include <numkit/wavelet/dwt/haart.hpp>
-#include <numkit/wavelet/dwt/ihaart.hpp>
+#include <numkit/wavelet.hpp>
 #include <numkit/core/standard_engine.hpp>
 
 #include <cmath>
@@ -27,14 +26,14 @@ TEST(HaartPublicApi, Level1)
 {
     StandardEngine e;
     Value x = hv(e, "[1 2 3 4 5 6 7 8]", "x");
-    wavelet::HaartResult r = wavelet::haart(x, 1); // level 1, mr defaulted
-    ASSERT_EQ(r.a.numel(), 4u);
-    EXPECT_NEAR(r.a.doubleData()[0], (1.0 + 2.0) / keel::sqrt(2.0), 1e-12);
-    EXPECT_FALSE(r.d.isCell()); // level 1 -> plain matrix
-    ASSERT_EQ(r.d.numel(), 4u);
-    EXPECT_NEAR(r.d.doubleData()[0], (2.0 - 1.0) / keel::sqrt(2.0), 1e-12);
+    auto [a, d] = wavelet::haart<2>(x, Value::scalar(1.0)); // level 1, mr defaulted
+    ASSERT_EQ(a.numel(), 4u);
+    EXPECT_NEAR(a.doubleData()[0], (1.0 + 2.0) / keel::sqrt(2.0), 1e-12);
+    EXPECT_FALSE(d.isCell()); // level 1 -> plain matrix
+    ASSERT_EQ(d.numel(), 4u);
+    EXPECT_NEAR(d.doubleData()[0], (2.0 - 1.0) / keel::sqrt(2.0), 1e-12);
     // round-trip: ihaart(a, d) recovers x
-    Value xr = wavelet::ihaart(r.a, r.d, 0, false, e.allocator());
+    Value xr = wavelet::ihaart(a, d, Value::scalar(0.0), Value::fromString("noninteger"), e.allocator());
     ASSERT_EQ(xr.numel(), 8u);
     for (keel::usize i = 0; i < 8; ++i)
         EXPECT_NEAR(xr.doubleData()[i], x.doubleData()[i], 1e-12);
@@ -46,22 +45,22 @@ TEST(HaartPublicApi, MultiLevelAndInteger)
     Value x = hv(e, "[1 2 3 4 5 6 7 8]", "x");
     // auto level (= 3 for length 8): final approximation is a scalar,
     // detail is a 3-element cell (d{1} finest).
-    wavelet::HaartResult r = wavelet::haart(x);
-    EXPECT_EQ(r.a.numel(), 1u);
-    EXPECT_TRUE(r.d.isCell());
-    EXPECT_EQ(r.d.numel(), 3u);
-    Value xr = wavelet::ihaart(r.a, r.d, 0, false, e.allocator());
+    auto [ra, rd] = wavelet::haart<2>(x);
+    EXPECT_EQ(ra.numel(), 1u);
+    EXPECT_TRUE(rd.isCell());
+    EXPECT_EQ(rd.numel(), 3u);
+    Value xr = wavelet::ihaart(ra, rd, Value::scalar(0.0), Value::fromString("noninteger"), e.allocator());
     ASSERT_EQ(xr.numel(), 8u);
     for (keel::usize i = 0; i < 8; ++i)
         EXPECT_NEAR(xr.doubleData()[i], x.doubleData()[i], 1e-12);
     // integer lifting round-trips exactly too
-    wavelet::HaartResult ri = wavelet::haart(x, 0, true, e.allocator());
-    Value xri = wavelet::ihaart(ri.a, ri.d, 0, true, e.allocator());
+    auto [ria, rid] = wavelet::haart<2>(x, Value::Empty, Value::fromString("integer"), e.allocator());
+    Value xri = wavelet::ihaart(ria, rid, Value::scalar(0.0), Value::fromString("integer"), e.allocator());
     for (keel::usize i = 0; i < 8; ++i)
         EXPECT_NEAR(xri.doubleData()[i], x.doubleData()[i], 1e-9);
     // errors: odd-length haart; negative haart level; out-of-range ihaart level
     EXPECT_ANY_THROW(wavelet::haart(hv(e, "[1 2 3]", "xo")));
-    EXPECT_ANY_THROW(wavelet::haart(x, -1));
-    EXPECT_ANY_THROW(wavelet::ihaart(r.a, r.d, -1, false, e.allocator()));
-    EXPECT_ANY_THROW(wavelet::ihaart(r.a, r.d, 99, false, e.allocator()));
+    EXPECT_ANY_THROW(wavelet::haart(x, Value::scalar(-1.0)));
+    EXPECT_ANY_THROW(wavelet::ihaart(ra, rd, Value::scalar(-1.0), Value(), e.allocator()));
+    EXPECT_ANY_THROW(wavelet::ihaart(ra, rd, Value::scalar(99.0), Value(), e.allocator()));
 }
