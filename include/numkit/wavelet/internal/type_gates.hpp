@@ -207,9 +207,7 @@ inline Value copyInClass(const Value &src,
 /// @brief Copy all elements of `v` into a flat `f64` array using SIMD conversion.
 inline keel::Array<keel::f64> readDoubleVec(const Value &v, keel::Allocator *mr = nullptr)
 {
-    keel::Array<keel::f64> out(v.numel(), mr);
-    v.copyAsDouble(out.as_mut_ref());
-    return out;
+    return v.toDoubleArray(mr);
 }
 
 /// @brief Gather element i of `src` as double (real part for complex).
