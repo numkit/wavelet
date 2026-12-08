@@ -140,7 +140,7 @@ if(NOT TARGET stem::wavelet)
     FetchContent_Declare(
         stem_wavelet
         GIT_REPOSITORY https://github.com/stemcpp/wavelet.git
-        GIT_TAG        209e8571e79c26a5808da1c1a15c7ab9ea0c0869
+        GIT_TAG        a16523755e32f843f7a6a8b53566d7a7dc0604e7
     )
     FetchContent_MakeAvailable(stem_wavelet)
 endif()
