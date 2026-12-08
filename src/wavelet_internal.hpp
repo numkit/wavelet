@@ -28,11 +28,6 @@ enum class WvClasses : keel::u8 {
     AnyWithChar,
 };
 
-inline keel::String shapeOf(const Value &v)
-{
-    return keel::format("{}x{}", v.dims().rows(), v.dims().cols());
-}
-
 inline keel::String lowerCopy(keel::StringRef sv)
 {
     keel::String s(sv);
@@ -43,9 +38,30 @@ inline keel::String lowerCopy(keel::StringRef sv)
 inline keel::String argString(const Value &v,
                               keel::StringRef msg = "wavelet: expected string argument")
 {
-    if (!v.isChar() && !v.isString())
+    if (!v.isText())
         throw Error(keel::String(msg), 0, 0, "", "", "numkit:wavelet:type");
     return v.toString();
+}
+
+inline void readVecShape(const Value &x, keel::usize &rows, keel::usize &cols) noexcept
+{
+    rows = x.dims().rows();
+    cols = x.dims().cols();
+    if (rows == 0u && cols == 0u) {
+        rows = 1u;
+        cols = 0u;
+    }
+}
+
+inline void outVecShape(bool col, keel::usize outN, keel::usize &outRows, keel::usize &outCols) noexcept
+{
+    if (col) {
+        outRows = outN;
+        outCols = 1u;
+    } else {
+        outRows = 1u;
+        outCols = outN;
+    }
 }
 
 inline void requireWaveClass(const Value &v,
@@ -73,7 +89,7 @@ inline void requireWaveClass(const Value &v,
             : (cls == WvClasses::AnyNumeric) ? "numeric or logical"
                                              : "numeric, logical, or char";
         throw Error(keel::format("{}: input {} ({}) must be {} (got a {} {} array).",
-                                 fn, argPos, argName, expected, shapeOf(v), mtypeName(t)),
+                                 fn, argPos, argName, expected, v.shapeString(), mtypeName(t)),
                     0, 0, fn, "", keel::format("numkit:{}:inputType", fn));
     }
 }
@@ -202,7 +218,7 @@ inline stem::wavelet::Bookkeeping2D readBookkeeping2D(const Value &sVal,
 
 inline keel::String parseWaveletNameArg(const Value &v, keel::StringRef fn)
 {
-    if (!v.isChar() && !v.isString())
+    if (!v.isText())
         throw Error(keel::format("{}: wavelet name must be a character vector", fn),
                     0, 0, fn, "", "numkit:wavelet:type");
     return v.toString();

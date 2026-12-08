@@ -10,27 +10,6 @@ constexpr const char *kExtendModes[] = {
     "sym", "symh", "symw", "asym", "asymh", "asymw", "sp0", "sp1", "spd", "per", "zpd", "ppd"
 };
 
-void readVecShape(const Value &x, keel::usize &rows, keel::usize &cols)
-{
-    rows = x.dims().rows();
-    cols = x.dims().cols();
-    if (rows == 0u && cols == 0u) {
-        rows = 1u;
-        cols = 0u;
-    }
-}
-
-void outVecShape(bool col, keel::usize outN, keel::usize &outRows, keel::usize &outCols)
-{
-    if (col) {
-        outRows = outN;
-        outCols = 1u;
-    } else {
-        outRows = 1u;
-        outCols = outN;
-    }
-}
-
 bool validKeepLen(keel::f64 n, keel::i64 cap)
 {
     return n >= 0.0 && n <= keel::as<keel::f64>(cap) && n == keel::floor(n);
@@ -70,7 +49,7 @@ void parseExtLf(const Value &lf, keel::i64 &lfRows, keel::i64 &lfCols, bool twoD
         throw Error("wextend: input 4 (L) must be a nonnegative integer (got a complex value).",
                     0, 0, "wextend", "", "numkit:wextend:expectedInteger");
     }
-    if (lf.isCell() || lf.isStruct() || lf.isChar() || lf.isString()) {
+    if (lf.isCell() || lf.isStruct() || lf.isText()) {
         throw Error("wextend: input 4 (L) must be numeric.",
                     0, 0, "wextend", "", "numkit:wextend:expectedInteger");
     }
@@ -112,17 +91,17 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
 {
     internal::requireWaveClass(x, "wkeep", "X", 1, internal::WvClasses::AnyWithChar, true);
     if (x.dims().ndim() > 2u) {
-        throw Error(keel::format("wkeep: X must be a vector or a 2-D matrix (got a {} array).", internal::shapeOf(x)),
+        throw Error(keel::format("wkeep: X must be a vector or a 2-D matrix (got a {} array).", x.shapeString()),
                     0, 0, "wkeep", "", "numkit:wkeep:inputType");
     }
-    if (len.isChar() || len.isString()) {
+    if (len.isText()) {
         throw Error(keel::format("wkeep: input 2 (L) must be numeric (got a {} array).", mtypeName(len.type())),
                     0, 0, "wkeep", "", "numkit:wkeep:inputType");
     }
 
     keel::usize rows = 0u;
     keel::usize cols = 0u;
-    readVecShape(x, rows, cols);
+    internal::readVecShape(x, rows, cols);
     const keel::usize nTotal = rows * cols;
     const bool xIsVec = (rows == 1u) || (cols == 1u);
 
@@ -157,7 +136,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
             const auto ov = opt.viewDouble(scratch);
             fr1 = keel::as<keel::i64>(ov[0]);
             fc1 = keel::as<keel::i64>(ov[1]);
-        } else if (!opt.isUnset() && !opt.isEmpty() && !opt.isChar() && !opt.isString()) {
+        } else if (!opt.isUnset() && !opt.isEmpty() && !opt.isText()) {
             throw Error("wkeep: invalid optional argument FIRST (expected 'c', 'l', 'r' or a [firstRow firstCol] pair).",
                         0, 0, "wkeep", "", "numkit:wkeep:opt");
         } else {
@@ -191,7 +170,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
 
     if (len.numel() != 1u) {
         throw Error(keel::format("wkeep: input 2 (L) must be a scalar length or a [R C] pair (got a {} array).",
-                                 internal::shapeOf(len)),
+                                 len.shapeString()),
                     0, 0, "wkeep", "", "numkit:wkeep:inputType");
     }
     const keel::f64 nD = len.viewDouble(scratch)[0];
@@ -200,7 +179,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
 
     keel::i64 start1 = keel::as<keel::i64>((nTotal - keel::as<keel::usize>(n)) / 2u) + 1;
     if (!opt.isUnset() && !opt.isEmpty()) {
-        if (opt.isChar() || opt.isString()) {
+        if (opt.isText()) {
             const keel::String s = internal::lowerCopy(opt.toString());
             if (s == "c" || s == "central" || s == "centered" || s == "centred") {
                 start1 = keel::as<keel::i64>((nTotal - keel::as<keel::usize>(n)) / 2u) + 1;
@@ -226,7 +205,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
     }
     keel::usize outR = 0u;
     keel::usize outC = 0u;
-    outVecShape(cols == 1u && rows > 1u, keel::as<keel::usize>(n), outR, outC);
+    internal::outVecShape(cols == 1u && rows > 1u, keel::as<keel::usize>(n), outR, outC);
     if (n == 0) {
         Value y = (x.type() == ValueType::COMPLEX) ? Value::complexMatrix(outR, outC, mr)
                                                    : Value::matrix(outR, outC, x.type(), mr);
@@ -243,7 +222,7 @@ Value wextend(const Value &type,
               const Value &loc,
               keel::Allocator *mr)
 {
-    if (!modeVal.isChar() && !modeVal.isString()) {
+    if (!modeVal.isText()) {
         throw Error("wextend: mode must be a character vector", 0, 0, "wextend", "", "numkit:wextend:mode");
     }
     const keel::String mode = internal::lowerCopy(modeVal.toString());
@@ -256,7 +235,7 @@ Value wextend(const Value &type,
     keel::i32 dim = 0;
     bool extRows = true;
     bool extCols = true;
-    if (type.isChar() || type.isString()) {
+    if (type.isText()) {
         const keel::String s = internal::lowerCopy(type.toString());
         if (s == "1" || s == "1d")      dim = 1;
         else if (s == "2" || s == "2d") dim = 2;
@@ -279,7 +258,7 @@ Value wextend(const Value &type,
     internal::requireWaveClass(x, "wextend", "X", 3, internal::WvClasses::IntWavelet, true);
     if (x.dims().ndim() > 2u) {
         throw Error(keel::format("wextend: X must be a vector or a 2-D matrix (got a {} array).",
-                                 internal::shapeOf(x)),
+                                 x.shapeString()),
                     0, 0, "wextend", "", "numkit:wextend:inputType");
     }
 
@@ -287,7 +266,7 @@ Value wextend(const Value &type,
     keel::i64 lfCols = 0;
     parseExtLf(lf, lfRows, lfCols, dim == 2);
 
-    const keel::String sideStr = (!loc.isUnset() && (loc.isChar() || loc.isString()))
+    const keel::String sideStr = (!loc.isUnset() && loc.isText())
         ? internal::lowerCopy(loc.toString())
         : keel::String("b");
     char sideRows = 'b';
@@ -302,7 +281,7 @@ Value wextend(const Value &type,
 
     keel::usize rows = 0u;
     keel::usize cols = 0u;
-    readVecShape(x, rows, cols);
+    internal::readVecShape(x, rows, cols);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto modeEnum = mapExtendMode(mode);
 
@@ -314,14 +293,14 @@ Value wextend(const Value &type,
         if (x.isComplex()) {
             auto ext = stem::wavelet::wextend_1d(x.viewComplex(scratch), lfRows, sideEnum,
                                                  modeEnum, scratch.allocator());
-            outVecShape(col, ext->size(), outR, outC);
+            internal::outVecShape(col, ext->size(), outR, outC);
             Value y = Value::fromBuffer(Dims(outR, outC), ext->as_ref(), ValueType::COMPLEX, mr);
             if (x.isSingleComplex()) y.setSingleComplex(true);
             return y;
         }
         auto ext = stem::wavelet::wextend_1d(x.viewDouble(scratch), lfRows, sideEnum,
                                              modeEnum, scratch.allocator());
-        outVecShape(col, ext->size(), outR, outC);
+        internal::outVecShape(col, ext->size(), outR, outC);
         return Value::fromBuffer(Dims(outR, outC), ext->as_ref(), x.type(), mr);
     }
 

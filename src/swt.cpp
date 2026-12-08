@@ -33,8 +33,7 @@ stem::wavelet::IswtQuantize mapIswtQuantize(ValueType vt) noexcept
 
 keel::Array<keel::f64> extractSwtFilterVec(const Value &v, const char *fn)
 {
-    if (!v.isNumeric() || v.isEmpty() || v.type() == ValueType::COMPLEX ||
-        (v.dims().rows() != 1u && v.dims().cols() != 1u)) {
+    if (!v.isNumeric() || v.isEmpty() || v.type() == ValueType::COMPLEX || !v.dims().isVector()) {
         throw Error(keel::format("{}: expected real numeric filter vector", fn),
                     0, 0, fn, "", keel::format("numkit:{}:filter", fn));
     }
@@ -138,8 +137,8 @@ Value iswt(const Value &in1,
            const Value &in4,
            keel::Allocator *mr)
 {
-    const bool a2Text = in2.isChar() || in2.isString();
-    const bool a3Text = !in3.isUnset() && (in3.isChar() || in3.isString());
+    const bool a2Text = in2.isText();
+    const bool a3Text = !in3.isUnset() && (in3.isText());
 
     keel::Array<keel::f64> loStorage(mr);
     keel::Array<keel::f64> hiStorage(mr);
@@ -211,7 +210,7 @@ Value modwt(const Value &x, const Value &opt1, const Value &opt2, keel::Allocato
     keel::String wname("sym4");
 
     if (!opt1.isUnset()) {
-        if (opt1.isChar() || opt1.isString()) {
+        if (opt1.isText()) {
             wname = opt1.toString();
             if (!opt2.isUnset()) {
                 lev = argcheck::expectedPositiveInteger(
@@ -220,7 +219,7 @@ Value modwt(const Value &x, const Value &opt1, const Value &opt2, keel::Allocato
         } else {
             lev = argcheck::expectedPositiveInteger(
                 argcheck::expectedReal(opt1, 2, "level", "modwt"), 2, "level", "modwt");
-            if (!opt2.isUnset() && (opt2.isChar() || opt2.isString())) {
+            if (!opt2.isUnset() && (opt2.isText())) {
                 wname = opt2.toString();
             }
         }
@@ -241,7 +240,7 @@ Value imodwt(const Value &w, const Value &wnameVal, keel::Allocator *mr)
     const keel::usize h = w.dims().rows();
     const keel::usize n = w.dims().cols();
     if (h < 2u || n < 2u) {
-        throw Error(keel::format("imodwt: W must be at least 2-by-2 (got a {} array).", internal::shapeOf(w)),
+        throw Error(keel::format("imodwt: W must be at least 2-by-2 (got a {} array).", w.shapeString()),
                     0, 0, "imodwt", "", "numkit:imodwt:size");
     }
     const auto fb = internal::lookupFilterBank(internal::argString(wnameVal), mr);

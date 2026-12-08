@@ -12,7 +12,7 @@ void parseSizArg(const Value &siz,
 {
     outRows = -1;
     outCols = -1;
-    if (siz.isUnset() || siz.isEmpty() || siz.isChar() || siz.isString()) return;
+    if (siz.isUnset() || siz.isEmpty() || siz.isText()) return;
     if (siz.type() == ValueType::COMPLEX) {
         throw Error("idwt2: input 6 (SIZ) must be real.", 0, 0, "idwt2", "", "numkit:idwt2:mustBeReal");
     }
@@ -228,7 +228,7 @@ Value appcoef2(const Value &c,
 {
     keel::i32 level = -1;
     if (!levelVal.isUnset() && !levelVal.isEmpty() &&
-        !(levelVal.isChar() || levelVal.isString())) {
+        !(levelVal.isText())) {
         level = argcheck::expectedPositiveInteger(
             argcheck::expectedReal(levelVal, 4, "level", "appcoef2"), 4, "level", "appcoef2");
     }

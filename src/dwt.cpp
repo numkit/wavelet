@@ -103,7 +103,7 @@ keel::i32 parseOptionalLength(keel::ArrayRef<Value> opts,
 {
     nextIdx = idx;
     if (idx < opts.size() && opts[idx].numel() == 1u &&
-        !(opts[idx].isChar() || opts[idx].isString())) {
+        !(opts[idx].isText())) {
         nextIdx = idx + 1u;
         return keel::as<keel::i32>(opts[idx].toScalar());
     }
@@ -130,13 +130,13 @@ void dwt(const Value &x,
          keel::Allocator *mr)
 {
     argcheck::checkNargin(2u + opts.size(), 2u, 5u, "dwt");
-    if (wnameOrLo.isChar() || wnameOrLo.isString()) {
+    if (wnameOrLo.isText()) {
         internal::validateSymModeOpts("dwt", opts, 3u);
         const auto fb = internal::lookupFilterBank(wnameOrLo.toString(), mr);
         dwtWithFilters(x, fb.lo_d.as_ref(), fb.hi_d.as_ref(), outs, mr);
         return;
     }
-    if (opts.empty() || opts[0].isChar() || opts[0].isString()) {
+    if (opts.empty() || opts[0].isText()) {
         throw Error("dwt: custom-filter form requires (x, Lo_D, Hi_D)",
                     0, 0, "dwt", "", "numkit:dwt:nargin");
     }
@@ -154,13 +154,13 @@ Value idwt(const Value &ca,
 {
     argcheck::checkNargin(3u + opts.size(), 3u, 7u, "idwt");
     keel::usize modeStart = 0u;
-    if (wnameOrLo.isChar() || wnameOrLo.isString()) {
+    if (wnameOrLo.isText()) {
         const keel::i64 len = parseOptionalLength(opts, 0u, modeStart);
         internal::validateSymModeOpts("idwt", opts.slice(modeStart), 4u + modeStart);
         const auto fb = internal::lookupFilterBank(wnameOrLo.toString(), mr);
         return idwtWithFilters(ca, cd, fb.lo_r.as_ref(), fb.hi_r.as_ref(), len, mr);
     }
-    if (opts.empty() || opts[0].isChar() || opts[0].isString()) {
+    if (opts.empty() || opts[0].isText()) {
         throw Error("idwt: custom-filter form requires (cA, cD, Lo_R, Hi_R)",
                     0, 0, "idwt", "", "numkit:idwt:nargin");
     }
@@ -227,9 +227,9 @@ Value appcoef(const Value &c,
     argcheck::checkNargin(3u + opts.size(), 3u, 7u, "appcoef");
     keel::i32 level = -1;
     keel::usize modeStart = 0u;
-    if (wnameOrLo.isChar() || wnameOrLo.isString()) {
+    if (wnameOrLo.isText()) {
         if (!opts.empty() && !opts[0].isEmpty() && opts[0].numel() == 1u &&
-            !(opts[0].isChar() || opts[0].isString())) {
+            !(opts[0].isText())) {
             level = argcheck::expectedInteger(
                 argcheck::expectedReal(opts[0], 4, "N", "appcoef"), 4, "N", "appcoef");
             modeStart = 1u;
@@ -238,13 +238,13 @@ Value appcoef(const Value &c,
         const auto fb = internal::lookupFilterBank(wnameOrLo.toString(), mr);
         return appcoefWithFilters(c, l, fb.lo_r.as_ref(), fb.hi_r.as_ref(), level, mr);
     }
-    if (opts.empty() || opts[0].isChar() || opts[0].isString()) {
+    if (opts.empty() || opts[0].isText()) {
         throw Error("appcoef: custom-filter form requires (C, L, Lo_R, Hi_R)",
                     0, 0, "appcoef", "", "numkit:appcoef:nargin");
     }
     modeStart = 1u;
     if (opts.size() >= 2u && !opts[1].isEmpty() && opts[1].numel() == 1u &&
-        !(opts[1].isChar() || opts[1].isString())) {
+        !(opts[1].isText())) {
         level = argcheck::expectedInteger(
             argcheck::expectedReal(opts[1], 5, "N", "appcoef"), 5, "N", "appcoef");
         modeStart = 2u;
@@ -274,7 +274,7 @@ void detcoef(const Value &c,
         return;
     }
 
-    const bool hasCellsFlag = !flag.isUnset() && (flag.isChar() || flag.isString()) &&
+    const bool hasCellsFlag = !flag.isUnset() && (flag.isText()) &&
                               internal::lowerCopy(flag.toString()) == "cells";
     if (hasCellsFlag) {
         if ((!levels.isNumeric() && !levels.isLogical()) || levels.isComplex()) {
@@ -292,7 +292,7 @@ void detcoef(const Value &c,
         return;
     }
 
-    if (levels.isChar() || levels.isString()) {
+    if (levels.isText()) {
         const keel::String orig = levels.toString();
         if (internal::lowerCopy(orig) != "cells") {
             throw Error(keel::format("detcoef: unknown option '{}'", orig),
@@ -398,7 +398,7 @@ Value wrcoef(const Value &type,
              const Value &nOpt,
              keel::Allocator *mr)
 {
-    if (!type.isChar() && !type.isString()) {
+    if (!type.isText()) {
         throw Error("wrcoef: type must be a character vector ('a' or 'd')",
                     0, 0, "wrcoef", "", "numkit:wrcoef:type");
     }
@@ -407,7 +407,7 @@ Value wrcoef(const Value &type,
         throw Error("wrcoef: type must be 'a' or 'd'", 0, 0, "wrcoef", "", "numkit:wrcoef:type");
     }
 
-    const bool hasName = wnameOrLo.isChar() || wnameOrLo.isString();
+    const bool hasName = wnameOrLo.isText();
     if (hasName && !nOpt.isUnset()) {
         argcheck::checkNargin(6u, 4u, 5u, "wrcoef");
     }

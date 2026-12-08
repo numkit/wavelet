@@ -6,31 +6,10 @@ namespace numkit::wavelet {
 
 namespace {
 
-void readVecShape(const Value &x, keel::usize &rows, keel::usize &cols)
-{
-    rows = x.dims().rows();
-    cols = x.dims().cols();
-    if (rows == 0u && cols == 0u) {
-        rows = 1u;
-        cols = 0u;
-    }
-}
-
-void outVecShape(bool col, keel::usize outN, keel::usize &outRows, keel::usize &outCols)
-{
-    if (col) {
-        outRows = outN;
-        outCols = 1u;
-    } else {
-        outRows = 1u;
-        outCols = outN;
-    }
-}
-
 void applyIhaartOpt(const Value &arg, keel::i32 &level, bool &integerMode)
 {
     if (arg.isUnset()) return;
-    if (arg.isChar() || arg.isString()) {
+    if (arg.isText()) {
         const keel::String flag = internal::lowerCopy(arg.toString());
         if (flag == "integer")         integerMode = true;
         else if (flag == "noninteger") integerMode = false;
@@ -54,7 +33,7 @@ void applyIhaartOpt(const Value &arg, keel::i32 &level, bool &integerMode)
 void applyDyadOpt(const Value &arg, keel::i32 argPos, keel::i32 &odd, char &type)
 {
     if (arg.isUnset()) return;
-    if (arg.isChar() || arg.isString()) {
+    if (arg.isText()) {
         const keel::String s = arg.toString();
         if (!s.empty()) type = s.data()[0];
         return;
@@ -104,7 +83,7 @@ void haart(const Value &x,
 
     bool integerMode = false;
     if (!flagVal.isUnset()) {
-        if (!flagVal.isChar() && !flagVal.isString()) {
+        if (!flagVal.isText()) {
             throw Error("haart: integerflag must be 'noninteger' or 'integer'",
                         0, 0, "haart", "", "numkit:haart:flag");
         }
@@ -257,7 +236,7 @@ Value dyaddown(const Value &x, const Value &opt1, const Value &opt2, keel::Alloc
 
     keel::usize rows = 0u;
     keel::usize cols = 0u;
-    readVecShape(x, rows, cols);
+    internal::readVecShape(x, rows, cols);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
 
@@ -266,7 +245,7 @@ Value dyaddown(const Value &x, const Value &opt1, const Value &opt2, keel::Alloc
         const keel::usize outN = (odd == 0) ? (n / 2u) : ((n + 1u) / 2u);
         keel::usize outR = 0u;
         keel::usize outC = 0u;
-        outVecShape(cols == 1u && rows > 1u, outN, outR, outC);
+        internal::outVecShape(cols == 1u && rows > 1u, outN, outR, outC);
         Value y = Value::matrix(outR, outC, ValueType::DOUBLE, mr);
         if (outN == 0u) return y;
         (void)stem::wavelet::dyaddown_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outN));
@@ -295,7 +274,7 @@ Value dyadup(const Value &x, const Value &opt1, const Value &opt2, keel::Allocat
 
     keel::usize rows = 0u;
     keel::usize cols = 0u;
-    readVecShape(x, rows, cols);
+    internal::readVecShape(x, rows, cols);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto xv = x.viewDouble(scratch);
 
@@ -304,7 +283,7 @@ Value dyadup(const Value &x, const Value &opt1, const Value &opt2, keel::Allocat
         const keel::usize outN = (n == 0u) ? 0u : ((odd == 0) ? (2u * n - 1u) : (2u * n + 1u));
         keel::usize outR = 0u;
         keel::usize outC = 0u;
-        outVecShape(cols == 1u && rows > 1u, outN, outR, outC);
+        internal::outVecShape(cols == 1u && rows > 1u, outN, outR, outC);
         Value y = Value::matrix(outR, outC, ValueType::DOUBLE, mr);
         if (outN == 0u) return y;
         (void)stem::wavelet::dyadup_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outN));
@@ -325,7 +304,7 @@ Value dyadup(const Value &x, const Value &opt1, const Value &opt2, keel::Allocat
 
 Value wmaxlev(const Value &sz, const Value &wname, keel::Allocator *mr)
 {
-    if (!wname.isChar() && !wname.isString()) {
+    if (!wname.isText()) {
         throw Error("wmaxlev: wname must be a character vector", 0, 0, "wmaxlev", "", "numkit:wmaxlev:type");
     }
     if (sz.numel() == 0u) {

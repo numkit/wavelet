@@ -20,7 +20,7 @@ keel::usize parseGridCount(const char *fn, const Value &nVal)
 
 keel::i32 parseGaussOrder(const Value &arg, const char *prefix, const char *fn)
 {
-    if (arg.isChar() || arg.isString()) {
+    if (arg.isText()) {
         const keel::String s = internal::lowerCopy(arg.toString());
         const keel::StringRef pref(prefix);
         if (s.size() <= pref.size() || !s.starts_with(pref)) {
@@ -206,7 +206,7 @@ void cgauwavf(const Value &lbVal, const Value &ubVal, const Value &nVal, const V
 void centfrq(const Value &wnameVal, const Value &iterVal, const Value &flagVal,
              keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
-    if (!wnameVal.isChar() && !wnameVal.isString()) {
+    if (!wnameVal.isText()) {
         throw Error("centfrq: WNAME must be a string or char vector", 0, 0, "centfrq", "", "numkit:centfrq:invalidWavelet");
     }
     const keel::String wname = wnameVal.toString();
@@ -223,7 +223,7 @@ void centfrq(const Value &wnameVal, const Value &iterVal, const Value &flagVal,
     }
     bool withRecfreq = false;
     if (!flagVal.isUnset()) {
-        if (!flagVal.isChar() && !flagVal.isString()) {
+        if (!flagVal.isText()) {
             throw Error("centfrq: third argument must be 'plot'", 0, 0, "centfrq", "", "numkit:centfrq:invalidPlotArg");
         }
         withRecfreq = true;
@@ -249,7 +249,7 @@ void centfrq(const Value &wnameVal, const Value &iterVal, const Value &flagVal,
 
 Value scal2frq(const Value &a, const Value &wnameVal, const Value &deltaVal, keel::Allocator *mr)
 {
-    if (!wnameVal.isChar() && !wnameVal.isString()) {
+    if (!wnameVal.isText()) {
         throw Error("scal2frq: WNAME must be a string or char vector", 0, 0, "scal2frq", "", "numkit:scal2frq:invalidWavelet");
     }
     const keel::String wname = wnameVal.toString();
@@ -258,7 +258,7 @@ Value scal2frq(const Value &a, const Value &wnameVal, const Value &deltaVal, kee
         throw Error("scal2frq: A must be a real double or single vector", 0, 0, "scal2frq", "", "numkit:scal2frq:invalidScales");
     }
     const auto &dm = a.dims();
-    if (dm.ndims() > 2u || (dm.rows() != 1u && dm.cols() != 1u)) {
+    if (!dm.isVector()) {
         throw Error("scal2frq: A must be a 1-D vector of positive scales", 0, 0, "scal2frq", "", "numkit:scal2frq:invalidScales");
     }
     const keel::f64 delta = (!deltaVal.isUnset() && !deltaVal.isEmpty())
@@ -290,7 +290,7 @@ void cwt(const Value &x,
     if (!x.isNumeric() || x.isComplex()) {
         throw Error("cwt: X must be a real numeric vector", 0, 0, "cwt", "", "numkit:cwt:expectedReal");
     }
-    if (x.dims().ndims() > 2u || (x.dims().rows() > 1u && x.dims().cols() > 1u) || x.numel() < 4u) {
+    if (!x.dims().isVector() || x.numel() < 4u) {
         throw Error("cwt: X must be a 1-D vector with at least 4 samples", 0, 0, "cwt", "", "numkit:cwt:expectedVector");
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -315,7 +315,7 @@ void cwt(const Value &x,
 
     argcheck::ArgParser parser(opts, "cwt", 2u);
     (void)parser.tryPositionalEnum(wkind, kCwtWavelets, "WAVELET", false);
-    if (parser.hasMore() && (parser.peek().isChar() || parser.peek().isString()) &&
+    if (parser.hasMore() && (parser.peek().isText()) &&
         parser.remaining() % 2u == 1u) {
         const keel::String raw = parser.peek().toString();
         throw Error(keel::format("cwt: WAVELET must be 'morse', 'amor', or 'bump' (got '{}')", raw),
