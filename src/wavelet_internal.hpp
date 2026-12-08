@@ -99,10 +99,7 @@ inline void requireNonempty(const Value &v,
                             keel::StringRef argName,
                             keel::i32 argPos)
 {
-    if (v.numel() == 0u) {
-        throw Error(keel::format("{}: expected input {}, {}, to be nonempty.", fn, argPos, argName),
-                    0, 0, fn, "", keel::format("numkit:{}:empty", fn));
-    }
+    argcheck::requireNonempty(v, fn, argName, argPos, "empty");
 }
 
 inline stem::wavelet::FilterBank lookupFilterBank(keel::StringRef name, keel::Allocator *mr)
@@ -135,10 +132,9 @@ inline void validateSymModeOpts(keel::StringRef fn,
     if (opts.empty()) return;
     argcheck::ArgParser parser(opts, fn, firstArgPos);
     parser.forEachRawNvPair([&](keel::StringRef keyRaw, const Value &val) {
-        const keel::String key = lowerCopy(keyRaw);
-        if (key == "mode") {
-            const keel::String m = lowerCopy(val.toString());
-            if (m != "sym" && m != "symh") {
+        if (keyRaw.equals_ignore_ascii_case("mode")) {
+            const keel::StringRef m = val.asStringRef();
+            if (!m.is_one_of_ignore_ascii_case({"sym", "symh"})) {
                 throw Error(keel::format("{}: only 'mode'='sym' is implemented (got '{}')", fn, m),
                             0, 0, fn, "", "numkit:wavelet:mode_nyi");
             }
@@ -206,9 +202,7 @@ inline stem::wavelet::Bookkeeping2D readBookkeeping2D(const Value &sVal,
                                                       keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const keel::MatRef<keel::f64> sMat(sVal.viewDouble(scratch),
-                                       sVal.dims().rows(), sVal.dims().cols());
-    auto res = stem::wavelet::parse_bookkeeping_2d(sMat, mr);
+    auto res = stem::wavelet::parse_bookkeeping_2d(sVal.viewMatDouble(scratch), mr);
     if (!res.is_ok()) {
         throw Error(keel::format("{}: S must have at least 3 rows and 2 columns", fn),
                     0, 0, fn, "", id);
