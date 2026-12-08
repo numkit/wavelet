@@ -2,8 +2,6 @@
 
 #include "wavelet_internal.hpp"
 
-#include <numkit/builtin/elmat.hpp>
-
 namespace numkit::wavelet {
 
 namespace {
@@ -140,7 +138,7 @@ Value wrev(const Value &x, keel::Allocator *mr)
         return (x.type() == ValueType::COMPLEX) ? Value::complexMatrix(rows, cols, mr)
                                                 : Value::matrix(rows, cols, x.type(), mr);
     }
-    return builtin::flip(x, 0, mr);
+    return x.flip(0, mr);
 }
 
 Value dbwavf(const Value &wname, keel::Allocator *mr)
