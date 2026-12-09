@@ -5,7 +5,7 @@
 // sub-matrix extraction). Reference values match wkeep_test.cpp / MATLAB.
 
 #include <numkit/wavelet.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 
 #include <gtest/gtest.h>
 

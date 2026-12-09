@@ -2,8 +2,8 @@
 //
 // Backfill gtest for toolboxes/wavelet/src/filter/families.cpp::orthfilt.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

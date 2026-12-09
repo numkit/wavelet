@@ -1,8 +1,8 @@
 // toolboxes/wavelet/tests/shanwavf_test.cpp
 // shanwavf.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

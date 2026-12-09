@@ -4,8 +4,8 @@
 // Reference values from MATLAB R2025b probe.
 
 #include <keel/core.h>
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

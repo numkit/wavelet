@@ -1,8 +1,8 @@
 // toolboxes/wavelet/tests/dwt_idwt_test.cpp
 // dwt + idwt + wavedec + waverec.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 using namespace numkit;

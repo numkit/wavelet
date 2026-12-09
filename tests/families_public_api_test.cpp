@@ -8,7 +8,7 @@
 
 #include <keel/core.h>
 #include <numkit/wavelet.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 
 #include <cmath>
 #include <gtest/gtest.h>

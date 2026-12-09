@@ -17,8 +17,8 @@
 //   Both inverses (iswt/imodwt) recover the original signal to machine
 //   precision — the structurally important invariant these tests pin.
 
-#include <numkit/core/standard_engine.hpp>
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <gtest/gtest.h>
 
 #include <cmath>

@@ -2,7 +2,7 @@
 //
 // Backfill gtest for toolboxes/wavelet/src/dwt/wrcoef.cpp::wrcoef.
 
-#include <numkit/core/standard_engine.hpp>
+#include <numkit/bundle/standard_engine.hpp>
 #include <numkit/wavelet.hpp>
 #include <gtest/gtest.h>
 
