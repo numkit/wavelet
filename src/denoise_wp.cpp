@@ -160,7 +160,7 @@ Value wthresh(const Value &x, const Value &sorhVal, const Value &t, keel::Alloca
     if (cplx) {
         keel::Array<keel::c64> out(x.numel(), scratch.allocator());
         (void)stem::wavelet::threshold_complex(x.viewComplex(scratch), tv, hard, out.as_mut_ref());
-        return numkit::sys::narrowDoubleToSingleIf(
+        return numkit::narrowDoubleToSingleIf(
             Value::fromBuffer(dims, out.as_ref(), ValueType::COMPLEX, mr), wantSingle, mr);
     }
     keel::Array<keel::f64> out(x.numel(), scratch.allocator());

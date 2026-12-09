@@ -13,7 +13,7 @@
 
 #include <stem/wavelet.h>
 
-#include <numkit/sys/coercions.hpp>
+#include <numkit/value/coercions.hpp>
 #include <numkit/value/arg_parser.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>

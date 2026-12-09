@@ -157,7 +157,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
             stem::wavelet::wkeep_2d_submatrix<keel::c64>(
                 keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols), firstR, firstC,
                 keel::MutMatRef<keel::c64>(sub.as_mut_ref(), outR, outC));
-            return numkit::sys::narrowDoubleToSingleIf(
+            return numkit::narrowDoubleToSingleIf(
                 Value::fromBuffer(Dims(outR, outC), sub.as_ref(), ValueType::COMPLEX, mr),
                 x.type() == ValueType::COMPLEX_SINGLE, mr);
         }
@@ -291,7 +291,7 @@ Value wextend(const Value &type,
             auto ext = stem::wavelet::wextend_1d(x.viewComplex(scratch), lfRows, sideEnum,
                                                  modeEnum, scratch.allocator());
             internal::outVecShape(col, ext->size(), outR, outC);
-            return numkit::sys::narrowDoubleToSingleIf(
+            return numkit::narrowDoubleToSingleIf(
                 Value::fromBuffer(Dims(outR, outC), ext->as_ref(), ValueType::COMPLEX, mr),
                 x.type() == ValueType::COMPLEX_SINGLE, mr);
         }
@@ -310,7 +310,7 @@ Value wextend(const Value &type,
             keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols),
             doExtR ? lfRows : 0, doExtC ? lfCols : 0, doExtR, doExtC,
             sideREnum, sideCEnum, modeEnum, scratch.allocator());
-        return numkit::sys::narrowDoubleToSingleIf(
+        return numkit::narrowDoubleToSingleIf(
             Value::fromBuffer(Dims(ext->rows, ext->cols), ext->data.as_ref(), ValueType::COMPLEX, mr),
             x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
