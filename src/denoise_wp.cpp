@@ -135,7 +135,7 @@ Value wthresh(const Value &x, const Value &sorhVal, const Value &t, keel::Alloca
         throw Error(keel::format("wthresh: SORH must be 's' (soft) or 'h' (hard) - got '{}'", sorh),
                     0, 0, "wthresh", "", "numkit:wthresh:sorh");
     }
-    if (t.type() == ValueType::COMPLEX) {
+    if (t.isComplex()) {
         throw Error("wthresh: input 3 (T) must be real.", 0, 0, "wthresh", "", "numkit:wthresh:mustBeReal");
     }
     if (t.numel() != 1u &&
@@ -144,16 +144,15 @@ Value wthresh(const Value &x, const Value &sorhVal, const Value &t, keel::Alloca
                     0, 0, "wthresh", "", "numkit:wthresh:size");
     }
 
-    const bool wantSingle = (x.type() == ValueType::SINGLE || x.isSingleComplex() ||
-                             t.type() == ValueType::SINGLE || t.isSingleComplex());
-    const bool cplx = (x.type() == ValueType::COMPLEX);
+    const bool wantSingle = (x.type() == ValueType::SINGLE || x.type() == ValueType::COMPLEX_SINGLE ||
+                             t.type() == ValueType::SINGLE);
+    const bool cplx = x.isComplex();
     const Dims dims = x.dims();
     if (x.numel() == 0u) {
-        Value y = cplx ? Value::complexMatrix(dims.rows(), dims.cols(), mr)
-                       : Value::matrix(dims.rows(), dims.cols(),
-                                       wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
-        if (cplx && wantSingle) y.setSingleComplex(true);
-        return y;
+        const ValueType vt = cplx
+            ? (wantSingle ? ValueType::COMPLEX_SINGLE : ValueType::COMPLEX)
+            : (wantSingle ? ValueType::SINGLE : ValueType::DOUBLE);
+        return Value::matrix(dims.rows(), dims.cols(), vt, mr);
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -161,9 +160,8 @@ Value wthresh(const Value &x, const Value &sorhVal, const Value &t, keel::Alloca
     if (cplx) {
         keel::Array<keel::c64> out(x.numel(), scratch.allocator());
         (void)stem::wavelet::threshold_complex(x.viewComplex(scratch), tv, hard, out.as_mut_ref());
-        Value y = Value::fromBuffer(dims, out.as_ref(), ValueType::COMPLEX, mr);
-        if (wantSingle) y.setSingleComplex(true);
-        return y;
+        return numkit::sys::narrowDoubleToSingleIf(
+            Value::fromBuffer(dims, out.as_ref(), ValueType::COMPLEX, mr), wantSingle, mr);
     }
     keel::Array<keel::f64> out(x.numel(), scratch.allocator());
     (void)stem::wavelet::threshold_real(x.viewDouble(scratch), tv, hard, out.as_mut_ref());

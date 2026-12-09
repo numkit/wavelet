@@ -33,7 +33,7 @@ stem::wavelet::IswtQuantize mapIswtQuantize(ValueType vt) noexcept
 
 keel::Array<keel::f64> extractSwtFilterVec(const Value &v, const char *fn)
 {
-    if (!v.isNumeric() || v.isEmpty() || v.type() == ValueType::COMPLEX || !v.dims().isVector()) {
+    if (!v.isNumeric() || v.isEmpty() || v.isComplex() || !v.dims().isVector()) {
         throw Error(keel::format("{}: expected real numeric filter vector", fn),
                     0, 0, fn, "", keel::format("numkit:{}:filter", fn));
     }
@@ -246,7 +246,7 @@ Value imodwt(const Value &w, const Value &wnameVal, keel::Allocator *mr)
     const auto fb = internal::lookupFilterBank(internal::argString(wnameVal), mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
 
-    if (w.type() != ValueType::COMPLEX) {
+    if (!w.isComplex()) {
         auto aRes = stem::wavelet::imodwt(w.viewMatDouble(scratch), fb, scratch.allocator());
         if (!aRes.is_ok()) throw Error("imodwt: failed to reconstruct MODWT", 0, 0, "imodwt", "", "numkit:imodwt:size");
         return internal::rowFromReal(aRes->as_ref(), w.type(), mr);
@@ -255,8 +255,9 @@ Value imodwt(const Value &w, const Value &wnameVal, keel::Allocator *mr)
     const keel::usize total = h * n;
     keel::Array<keel::f64> wR(total, scratch.allocator());
     keel::Array<keel::f64> wI(total, scratch.allocator());
-    keel::vmath::real(w.complexData(), wR.data(), total);
-    keel::vmath::imag(w.complexData(), wI.data(), total);
+    const auto wv = w.viewComplex(scratch);
+    keel::vmath::real(wv.data(), wR.data(), total);
+    keel::vmath::imag(wv.data(), wI.data(), total);
     auto rRes = stem::wavelet::imodwt(keel::MatRef<keel::f64>(wR.as_ref(), h, n), fb, scratch.allocator());
     auto iRes = stem::wavelet::imodwt(keel::MatRef<keel::f64>(wI.as_ref(), h, n), fb, scratch.allocator());
     if (!rRes.is_ok() || !iRes.is_ok()) {
@@ -264,7 +265,7 @@ Value imodwt(const Value &w, const Value &wnameVal, keel::Allocator *mr)
     }
     Value y = Value::complexMatrix(1u, n, mr);
     keel::vmath::pack_complex(rRes->data(), iRes->data(), y.complexDataMut(), n);
-    return y;
+    return numkit::sys::narrowDoubleToSingleIf(y, w.type() == ValueType::COMPLEX_SINGLE, mr);
 }
 
 } // namespace numkit::wavelet

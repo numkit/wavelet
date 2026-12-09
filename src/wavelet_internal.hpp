@@ -13,6 +13,7 @@
 
 #include <stem/wavelet.h>
 
+#include <numkit/sys/coercions.hpp>
 #include <numkit/value/arg_parser.hpp>
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
@@ -72,7 +73,7 @@ inline void requireWaveClass(const Value &v,
                              bool allowComplex = false)
 {
     const ValueType t = v.type();
-    const bool cplx = (t == ValueType::COMPLEX);
+    const bool cplx = v.isComplex();
     if (cplx && !allowComplex) {
         throw Error(keel::format("{}: input {} ({}) must be real.", fn, argPos, argName),
                     0, 0, fn, "", keel::format("numkit:{}:mustBeReal", fn));
@@ -165,14 +166,18 @@ inline Value sliceContiguous(const Value &src,
                              keel::Allocator *mr)
 {
     const Dims outDims(rows, cols);
+    const keel::usize n = rows * cols;
     if (src.type() == ValueType::COMPLEX) {
-        const keel::usize n = rows * cols;
-        Value out = Value::fromBuffer(
+        return Value::fromBuffer(
             outDims,
             keel::ArrayRef<keel::c64>(src.complexData() + offset, n),
             ValueType::COMPLEX, mr);
-        if (src.isSingleComplex()) out.setSingleComplex(true);
-        return out;
+    }
+    if (src.type() == ValueType::COMPLEX_SINGLE) {
+        return Value::fromBuffer(
+            outDims,
+            keel::ArrayRef<keel::c32>(src.complexSingleData() + offset, n),
+            ValueType::COMPLEX_SINGLE, mr);
     }
     return src.makeSliceView(outDims, offset, mr);
 }

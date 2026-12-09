@@ -45,7 +45,7 @@ char parseLocChar(char c)
 
 void parseExtLf(const Value &lf, keel::i64 &lfRows, keel::i64 &lfCols, bool twoDim)
 {
-    if (lf.type() == ValueType::COMPLEX) {
+    if (lf.isComplex()) {
         throw Error("wextend: input 4 (L) must be a nonnegative integer (got a complex value).",
                     0, 0, "wextend", "", "numkit:wextend:expectedInteger");
     }
@@ -152,14 +152,14 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
         const keel::usize outC = keel::as<keel::usize>(cKeep);
         const keel::usize firstR = keel::as<keel::usize>(fr1 - 1);
         const keel::usize firstC = keel::as<keel::usize>(fc1 - 1);
-        if (x.type() == ValueType::COMPLEX) {
+        if (x.isComplex()) {
             keel::Array<keel::c64> sub(outR * outC, scratch.allocator());
             stem::wavelet::wkeep_2d_submatrix<keel::c64>(
                 keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols), firstR, firstC,
                 keel::MutMatRef<keel::c64>(sub.as_mut_ref(), outR, outC));
-            Value y = Value::fromBuffer(Dims(outR, outC), sub.as_ref(), ValueType::COMPLEX, mr);
-            if (x.isSingleComplex()) y.setSingleComplex(true);
-            return y;
+            return numkit::sys::narrowDoubleToSingleIf(
+                Value::fromBuffer(Dims(outR, outC), sub.as_ref(), ValueType::COMPLEX, mr),
+                x.type() == ValueType::COMPLEX_SINGLE, mr);
         }
         keel::Array<keel::f64> sub(outR * outC, scratch.allocator());
         stem::wavelet::wkeep_2d_submatrix<keel::f64>(
@@ -207,10 +207,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
     keel::usize outC = 0u;
     internal::outVecShape(cols == 1u && rows > 1u, keel::as<keel::usize>(n), outR, outC);
     if (n == 0) {
-        Value y = (x.type() == ValueType::COMPLEX) ? Value::complexMatrix(outR, outC, mr)
-                                                   : Value::matrix(outR, outC, x.type(), mr);
-        if (x.type() == ValueType::COMPLEX && x.isSingleComplex()) y.setSingleComplex(true);
-        return y;
+        return Value::matrix(outR, outC, x.type(), mr);
     }
     return internal::sliceContiguous(x, keel::as<keel::usize>(start1 - 1), outR, outC, mr);
 }
@@ -294,9 +291,9 @@ Value wextend(const Value &type,
             auto ext = stem::wavelet::wextend_1d(x.viewComplex(scratch), lfRows, sideEnum,
                                                  modeEnum, scratch.allocator());
             internal::outVecShape(col, ext->size(), outR, outC);
-            Value y = Value::fromBuffer(Dims(outR, outC), ext->as_ref(), ValueType::COMPLEX, mr);
-            if (x.isSingleComplex()) y.setSingleComplex(true);
-            return y;
+            return numkit::sys::narrowDoubleToSingleIf(
+                Value::fromBuffer(Dims(outR, outC), ext->as_ref(), ValueType::COMPLEX, mr),
+                x.type() == ValueType::COMPLEX_SINGLE, mr);
         }
         auto ext = stem::wavelet::wextend_1d(x.viewDouble(scratch), lfRows, sideEnum,
                                              modeEnum, scratch.allocator());
@@ -313,9 +310,9 @@ Value wextend(const Value &type,
             keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols),
             doExtR ? lfRows : 0, doExtC ? lfCols : 0, doExtR, doExtC,
             sideREnum, sideCEnum, modeEnum, scratch.allocator());
-        Value y = Value::fromBuffer(Dims(ext->rows, ext->cols), ext->data.as_ref(), ValueType::COMPLEX, mr);
-        if (x.isSingleComplex()) y.setSingleComplex(true);
-        return y;
+        return numkit::sys::narrowDoubleToSingleIf(
+            Value::fromBuffer(Dims(ext->rows, ext->cols), ext->data.as_ref(), ValueType::COMPLEX, mr),
+            x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
     auto ext = stem::wavelet::wextend_2d(
         keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols),

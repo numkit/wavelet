@@ -13,7 +13,7 @@ void parseSizArg(const Value &siz,
     outRows = -1;
     outCols = -1;
     if (siz.isUnset() || siz.isEmpty() || siz.isText()) return;
-    if (siz.type() == ValueType::COMPLEX) {
+    if (siz.isComplex()) {
         throw Error("idwt2: input 6 (SIZ) must be real.", 0, 0, "idwt2", "", "numkit:idwt2:mustBeReal");
     }
     if (!siz.isNumeric() && !siz.isLogical()) {

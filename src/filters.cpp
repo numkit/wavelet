@@ -135,8 +135,7 @@ Value wrev(const Value &x, keel::Allocator *mr)
             rows = 1u;
             cols = 0u;
         }
-        return (x.type() == ValueType::COMPLEX) ? Value::complexMatrix(rows, cols, mr)
-                                                : Value::matrix(rows, cols, x.type(), mr);
+        return Value::matrix(rows, cols, x.type(), mr);
     }
     return x.flip(0, mr);
 }
