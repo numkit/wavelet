@@ -203,11 +203,10 @@ void ddencmp(const Value &optVal,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto medRes = stem::wavelet::median_abs(cD.viewDouble(scratch), scratch.allocator());
     const keel::f64 med = medRes.is_ok() ? *medRes : 0.0;
-    const keel::f64 sigma = med / 0.6745;
-    const keel::f64 n = keel::as<keel::f64>(x.numel());
+    const keel::f64 thr = stem::wavelet::ddencmp_threshold(o == "den", x.numel(), med);
 
     const Value res[3] = {
-        Value::scalar((o == "den") ? (keel::sqrt(2.0 * keel::log(n)) * sigma) : med, mr),
+        Value::scalar(thr, mr),
         Value::fromString((o == "den") ? "s" : "h", mr),
         Value::scalar(1.0, mr),
     };
