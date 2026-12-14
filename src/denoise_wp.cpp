@@ -1,6 +1,7 @@
 // Denoising, thresholding, noise estimation, entropy, and wavelet packet trees.
 
 #include "wavelet_internal.hpp"
+#include <keel/core.h>
 
 namespace numkit::wavelet {
 
@@ -159,22 +160,78 @@ Value wthresh(const Value &x, const Value &sorhVal, const Value &t, keel::Alloca
     const auto tv = t.viewDouble(scratch);
     if (cplx) {
         keel::Array<keel::c64> out(x.numel(), scratch.allocator());
-        (void)stem::wavelet::threshold_complex(x.viewComplex(scratch), tv, hard, out.as_mut_ref());
+        keel::discard(stem::wavelet::threshold_complex(x.viewComplex(scratch), tv, hard, out.as_mut_ref()));
         return numkit::narrowDoubleToSingleIf(
             Value::fromBuffer(dims, out.as_ref(), ValueType::COMPLEX, mr), wantSingle, mr);
     }
     keel::Array<keel::f64> out(x.numel(), scratch.allocator());
-    (void)stem::wavelet::threshold_real(x.viewDouble(scratch), tv, hard, out.as_mut_ref());
+    keel::discard(stem::wavelet::threshold_real(x.viewDouble(scratch), tv, hard, out.as_mut_ref()));
     return Value::fromBuffer(dims, out.as_ref(), wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 }
 
-Value wentropy(const Value &x, const Value &typeVal, const Value &pVal, keel::Allocator *mr)
+Value wentropy(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
-    const keel::String type = internal::argString(typeVal);
-    const keel::f64 param = pVal.isUnset() ? 0.0 : pVal.toScalar();
-    const stem::wavelet::EntropyKind kind = parseEntropyKind(type, param);
+    if (!opts.empty() && opts.size() <= 2u && opts[0].isText()) {
+        const keel::StringRef t0 = opts[0].asStringRef();
+        const bool isLegacyKey = t0.is_one_of_ignore_ascii_case(
+            {"shannon", "log energy", "logenergy", "threshold", "sure", "norm"});
+        if (isLegacyKey || opts.size() == 1u) {
+            const keel::f64 param = (opts.size() == 2u) ? opts[1].toScalar() : 0.0;
+            const stem::wavelet::EntropyKind kind = parseEntropyKind(opts[0].toString(), param);
+            keel::ArenaTemp scratch = keel::get_scratch(mr);
+            return Value::scalar(stem::wavelet::entropy(x.viewDouble(scratch), kind, param), mr);
+        }
+    }
+
+    stem::wavelet::ModwtEntropyKind kind = stem::wavelet::ModwtEntropyKind::Shannon;
+    keel::f64 exponent = 2.0;
+    keel::i32 level = 0;
+    keel::String wname("sym4");
+    bool scaled = true;
+    bool reflection = false;
+
+    if (!opts.empty()) {
+        argcheck::ArgParser parser(opts, "wentropy", 2u);
+        parser.forEachRawNvPair([&](keel::StringRef keyRaw, const Value &val) {
+            if (keyRaw.equals_ignore_ascii_case("Entropy")) {
+                const keel::StringRef e = val.asStringRef();
+                if (e.equals_ignore_ascii_case("shannon"))      kind = stem::wavelet::ModwtEntropyKind::Shannon;
+                else if (e.equals_ignore_ascii_case("renyi"))   kind = stem::wavelet::ModwtEntropyKind::Renyi;
+                else if (e.equals_ignore_ascii_case("tsallis")) kind = stem::wavelet::ModwtEntropyKind::Tsallis;
+                else {
+                    throw Error(keel::format("wentropy: invalid Entropy '{}'", e),
+                                0, 0, "wentropy", "", "numkit:wentropy:entropy");
+                }
+            } else if (keyRaw.equals_ignore_ascii_case("Exponent")) {
+                exponent = argcheck::expectedReal(val, 2, "Exponent", "wentropy");
+            } else if (keyRaw.equals_ignore_ascii_case("Level")) {
+                level = argcheck::expectedPositiveInteger(
+                    argcheck::expectedReal(val, 2, "Level", "wentropy"), 2, "Level", "wentropy");
+            } else if (keyRaw.equals_ignore_ascii_case("Wavelet")) {
+                wname = internal::argString(val);
+            } else if (keyRaw.equals_ignore_ascii_case("Scaled")) {
+                scaled = val.toBool();
+            } else if (keyRaw.equals_ignore_ascii_case("Boundary")) {
+                const keel::StringRef b = val.asStringRef();
+                if (b.equals_ignore_ascii_case("reflection"))    reflection = true;
+                else if (b.equals_ignore_ascii_case("periodic")) reflection = false;
+                else throw Error("wentropy: invalid Boundary", 0, 0, "wentropy", "", "numkit:wentropy:boundary");
+            } else {
+                throw Error(keel::format("wentropy: unknown option '{}'", keyRaw),
+                            0, 0, "wentropy", "", "numkit:wentropy:unknownOpt");
+            }
+        });
+    }
+
+    const auto fb = internal::lookupFilterBank(wname, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    return Value::scalar(stem::wavelet::entropy(x.viewDouble(scratch), kind, param), mr);
+    auto res = stem::wavelet::modwt_entropy(x.viewDouble(scratch), level, fb, kind,
+                                            exponent, scaled, reflection, mr);
+    if (!res.is_ok()) {
+        throw Error("wentropy: invalid input or parameter for MODWT entropy",
+                    0, 0, "wentropy", "", "numkit:wentropy:invalidInput");
+    }
+    return Value::fromBuffer(Dims(res->size(), 1u), res->as_ref(), ValueType::DOUBLE, mr);
 }
 
 void ddencmp(const Value &optVal,
@@ -185,29 +242,49 @@ void ddencmp(const Value &optVal,
 {
     const keel::String o = internal::lowerCopy(internal::argString(optVal));
     const keel::String t = internal::lowerCopy(internal::argString(typeVal));
-    if (t == "wp") {
-        throw Error("ddencmp: wavelet-packet ('wp') defaults are not yet supported (use 'wv')",
-                    0, 0, "ddencmp", "", "numkit:ddencmp:wp");
-    }
-    if (t != "wv") {
-        throw Error("ddencmp: type must be 'wv' (wavelet) or 'wp'",
+    if (t != "wv" && t != "wp") {
+        throw Error("ddencmp: type must be 'wv' (wavelet) or 'wp' (wavelet packet)",
                     0, 0, "ddencmp", "", "numkit:ddencmp:type");
     }
     if (o != "den" && o != "cmp") {
         throw Error("ddencmp: option must be 'den' (denoise) or 'cmp' (compress)",
                     0, 0, "ddencmp", "", "numkit:ddencmp:opt");
     }
+    if (t == "wv" && outs.size() > 3u) {
+        argcheck::checkNargout(outs.size(), 3u, "ddencmp");
+    }
 
-    auto [cA, cD] = dwt<2u>(x, Value::fromString("db1", mr), {}, mr);
-    (void)cA;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto medRes = stem::wavelet::median_abs(cD.viewDouble(scratch), scratch.allocator());
-    const keel::f64 med = medRes.is_ok() ? *medRes : 0.0;
-    const keel::f64 thr = stem::wavelet::ddencmp_threshold(o == "den", x.numel(), med);
+    keel::f64 med = 0.0;
+    const bool is2D = (x.dims().rows() > 1u && x.dims().cols() > 1u);
+    if (is2D) {
+        const auto fb = internal::lookupFilterBank("db1", mr);
+        auto mRes = stem::wavelet::ddencmp_2d_med_abs(x.viewMatDouble(scratch), fb, scratch.allocator());
+        med = mRes.is_ok() ? *mRes : 0.0;
+    } else {
+        auto [cA, cD] = dwt<2u>(x, Value::fromString("db1", mr), {}, mr);
+        keel::unused(cA);
+        auto mRes = stem::wavelet::median_abs(cD.viewDouble(scratch), scratch.allocator());
+        med = mRes.is_ok() ? *mRes : 0.0;
+    }
 
+    const bool isDen = (o == "den");
+    if (t == "wp") {
+        const keel::f64 thr = isDen ? stem::wavelet::ddencmp_wp_threshold(x.numel(), med) : med;
+        const Value res[4] = {
+            Value::scalar(thr, mr),
+            Value::fromString("h", mr),
+            Value::scalar(1.0, mr),
+            Value::fromString(isDen ? "sure" : "shannon", mr),
+        };
+        Value::fillOutputs(outs, 4u, [&](keel::usize idx) { return res[idx]; });
+        return;
+    }
+
+    const keel::f64 thr = stem::wavelet::ddencmp_threshold(isDen, x.numel(), med);
     const Value res[3] = {
         Value::scalar(thr, mr),
-        Value::fromString((o == "den") ? "s" : "h", mr),
+        Value::fromString(isDen ? "s" : "h", mr),
         Value::scalar(1.0, mr),
     };
     Value::fillOutputs(outs, 3u, [&](keel::usize idx) { return res[idx]; });
@@ -215,39 +292,100 @@ void ddencmp(const Value &optVal,
 
 Value wnoisest(const Value &c, const Value &l, const Value &s, keel::Allocator *mr)
 {
+    keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (l.isUnset()) {
+        if (c.isCell()) {
+            Value out = Value::matrix(1u, c.numel(), ValueType::DOUBLE, mr);
+            keel::f64 *dst = out.doubleDataMut();
+            c.forEachCell([&](keel::usize idx, const Value &elem) {
+                auto sig = stem::wavelet::noise_sigma_mad(elem.viewDouble(scratch), scratch.allocator());
+                dst[idx] = sig.is_ok() ? *sig : 0.0;
+            });
+            return out;
+        }
+        auto res = stem::wavelet::wnoisest_rows(c.viewMatDouble(scratch), mr);
+        if (!res.is_ok()) {
+            throw Error("wnoisest: failed to estimate noise", 0, 0, "wnoisest", "", "numkit:wnoisest:failed");
+        }
+        return internal::rowFromReal(res->as_ref(), ValueType::DOUBLE, mr);
+    }
+
     if (l.numel() < 3u) {
         throw Error("detcoef: L too short", 0, 0, "detcoef", "", "numkit:detcoef:size");
     }
-    keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto lv = internal::readBookkeeping1D(l, "detcoef", "numkit:detcoef:bounds", mr);
-    auto res = stem::wavelet::wnoisest_levels(c.viewDouble(scratch), lv.as_ref(),
-                                              s.viewDouble(scratch), mr);
+    auto res = s.isUnset()
+        ? stem::wavelet::wnoisest_levels(c.viewDouble(scratch), lv.as_ref(), mr)
+        : stem::wavelet::wnoisest_levels(c.viewDouble(scratch), lv.as_ref(), s.viewDouble(scratch), mr);
     if (!res.is_ok()) {
         throw Error("wnoisest: level out of range [1, N]", 0, 0, "detcoef", "", "numkit:detcoef:level");
     }
     return internal::rowFromReal(res->as_ref(), ValueType::DOUBLE, mr);
 }
 
-Value wdenoise(const Value &x, const Value &levelVal, const Value &wnameVal, keel::Allocator *mr)
+Value wdenoise(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 {
-    const keel::i32 level = (!levelVal.isUnset() && !levelVal.isEmpty())
-        ? argcheck::expectedPositiveInteger(argcheck::expectedReal(levelVal, 2, "level", "wdenoise"),
-                                            2, "level", "wdenoise")
-        : -1;
-    const keel::String w = (!wnameVal.isUnset() && !wnameVal.isEmpty())
-        ? internal::argString(wnameVal)
-        : keel::String("sym4");
+    stem::wavelet::DenoiseOptions dOpts;
+    keel::String wname("sym4");
+    keel::usize nvStart = 0u;
 
+    if (!opts.empty() && !opts[0].isText()) {
+        if (!opts[0].isEmpty()) {
+            dOpts.level = argcheck::expectedPositiveInteger(
+                argcheck::expectedReal(opts[0], 2, "level", "wdenoise"), 2, "level", "wdenoise");
+        }
+        nvStart = 1u;
+        if (opts.size() == 2u && opts[1].isText() && !opts[1].isEmpty()) {
+            wname = opts[1].toString();
+            nvStart = 2u;
+        }
+    }
+
+    if (nvStart < opts.size()) {
+        argcheck::ArgParser parser(opts.slice(nvStart), "wdenoise", 2u + nvStart);
+        parser.forEachRawNvPair([&](keel::StringRef keyRaw, const Value &val) {
+            if (keyRaw.equals_ignore_ascii_case("Wavelet")) {
+                wname = internal::argString(val);
+            } else if (keyRaw.equals_ignore_ascii_case("DenoisingMethod")) {
+                const keel::StringRef m = val.asStringRef();
+                if (m.equals_ignore_ascii_case("Bayes"))                     dOpts.method = stem::wavelet::DenoiseMethod::Bayes;
+                else if (m.equals_ignore_ascii_case("UniversalThreshold"))   dOpts.method = stem::wavelet::DenoiseMethod::UniversalThreshold;
+                else if (m.equals_ignore_ascii_case("SURE"))                 dOpts.method = stem::wavelet::DenoiseMethod::Sure;
+                else if (m.equals_ignore_ascii_case("Minimax"))              dOpts.method = stem::wavelet::DenoiseMethod::Minimax;
+                else if (m.equals_ignore_ascii_case("BlockJS"))              dOpts.method = stem::wavelet::DenoiseMethod::BlockJS;
+                else if (m.equals_ignore_ascii_case("FDR"))                  dOpts.method = stem::wavelet::DenoiseMethod::FDR;
+                else throw Error(keel::format("wdenoise: invalid DenoisingMethod '{}'", m), 0, 0, "wdenoise", "", "numkit:wdenoise:method");
+            } else if (keyRaw.equals_ignore_ascii_case("ThresholdRule")) {
+                const keel::StringRef r = val.asStringRef();
+                if (r.equals_ignore_ascii_case("Median"))      dOpts.rule = stem::wavelet::ThresholdRule::Median;
+                else if (r.equals_ignore_ascii_case("Mean"))   dOpts.rule = stem::wavelet::ThresholdRule::Mean;
+                else if (r.equals_ignore_ascii_case("Soft"))   dOpts.rule = stem::wavelet::ThresholdRule::Soft;
+                else if (r.equals_ignore_ascii_case("Hard"))   dOpts.rule = stem::wavelet::ThresholdRule::Hard;
+                else throw Error(keel::format("wdenoise: invalid ThresholdRule '{}'", r), 0, 0, "wdenoise", "", "numkit:wdenoise:rule");
+            } else if (keyRaw.equals_ignore_ascii_case("NoiseEstimate")) {
+                const keel::StringRef n = val.asStringRef();
+                if (n.equals_ignore_ascii_case("LevelIndependent"))     dOpts.noise = stem::wavelet::NoiseEstimate::LevelIndependent;
+                else if (n.equals_ignore_ascii_case("LevelDependent"))  dOpts.noise = stem::wavelet::NoiseEstimate::LevelDependent;
+                else throw Error(keel::format("wdenoise: invalid NoiseEstimate '{}'", n), 0, 0, "wdenoise", "", "numkit:wdenoise:noise");
+            } else {
+                throw Error(keel::format("wdenoise: unknown option '{}'", keyRaw), 0, 0, "wdenoise", "", "numkit:wdenoise:unknownOpt");
+            }
+        });
+    }
+
+    const auto fb = internal::lookupFilterBank(wname, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    if (x.dims().rows() > 1u && x.dims().cols() > 1u) {
+        auto res = stem::wavelet::denoise_wavelet_cols(x.viewMatDouble(scratch), fb, dOpts, mr);
+        if (!res.is_ok()) throw Error("wdenoise: failed to denoise matrix", 0, 0, "wdenoise", "", "numkit:wdenoise:failed");
+        return internal::matFromReal(res->data.as_ref(), res->rows, res->cols, ValueType::DOUBLE, mr);
+    }
     if (x.numel() < 2u) {
         return Value::fromBuffer(x.dims(), x.viewDouble(scratch), ValueType::DOUBLE, mr);
     }
-    const auto fb = internal::lookupFilterBank(w, mr);
-    auto recRes = stem::wavelet::denoise_visushrink(x.viewDouble(scratch), level, fb, mr);
-    if (!recRes.is_ok()) {
-        throw Error("wdenoise: failed to denoise signal", 0, 0, "wdenoise", "", "numkit:wdenoise:failed");
-    }
-    return internal::rowFromReal(recRes->as_ref(), ValueType::DOUBLE, mr);
+    auto res = stem::wavelet::denoise_wavelet(x.viewDouble(scratch), fb, dOpts, mr);
+    if (!res.is_ok()) throw Error("wdenoise: failed to denoise signal", 0, 0, "wdenoise", "", "numkit:wdenoise:failed");
+    return Value::fromBuffer(x.dims(), res->as_ref(), ValueType::DOUBLE, mr);
 }
 
 Value wpdec(const Value &x,

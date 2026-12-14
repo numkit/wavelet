@@ -46,8 +46,12 @@ TEST_F(DdencmpTest, CompressWavelet)
     EXPECT_DOUBLE_EQ(evalScalar("keepapp"), 1.0);
 }
 
-// Wavelet-packet ('wp') is a documented gap — clear error.
-TEST_F(DdencmpTest, WaveletPacketThrows)
+// Wavelet-packet ('wp') returns 4 outputs: [thr, 'h', 1, 'sure'] for 'den'.
+TEST_F(DdencmpTest, WaveletPacketDefaults)
 {
-    EXPECT_THROW(eval("ddencmp('den', 'wp', [1 2 3 4]);"), std::exception);
+    eval("[thr, sorh, keepapp, crit] = ddencmp('den', 'wp', [1 2 3 8 3 2 1 2]);");
+    EXPECT_GT(evalScalar("thr"), 0.0);
+    EXPECT_EQ(evalStr("sorh"), "h");
+    EXPECT_DOUBLE_EQ(evalScalar("keepapp"), 1.0);
+    EXPECT_EQ(evalStr("crit"), "sure");
 }

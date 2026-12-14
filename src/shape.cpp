@@ -3,6 +3,7 @@
 #include "wavelet_internal.hpp"
 
 #include <keel/number.h>
+#include <keel/core.h>
 
 namespace numkit::wavelet {
 
@@ -54,8 +55,8 @@ void emitShapeGridReal(const char *fn,
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     if (n > 0u) {
-        (void)kernel(lb, ub, keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), n),
-                     keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n));
+        keel::discard(kernel(lb, ub, keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), n),
+                     keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
     Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -86,7 +87,7 @@ Value meyeraux(const Value &x, keel::Allocator *mr)
     internal::requireWaveClass(x, "meyeraux", "X", 1, internal::WvClasses::FloatOnly);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> tmp(x.numel(), scratch.allocator());
-    (void)stem::wavelet::meyeraux(x.viewDouble(scratch), tmp.as_mut_ref());
+    keel::discard(stem::wavelet::meyeraux(x.viewDouble(scratch), tmp.as_mut_ref()));
     return Value::fromBuffer(x.dims(), tmp.as_ref(), x.type(), mr);
 }
 
@@ -109,8 +110,8 @@ void shanwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::COMPLEX, mr);
     if (n > 0u) {
-        (void)stem::wavelet::shanwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n));
+        keel::discard(stem::wavelet::shanwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
     Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -134,8 +135,8 @@ void cmorwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::COMPLEX, mr);
     if (n > 0u) {
-        (void)stem::wavelet::cmorwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n));
+        keel::discard(stem::wavelet::cmorwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
     Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -161,8 +162,8 @@ void fbspwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::COMPLEX, mr);
     if (n > 0u) {
-        (void)stem::wavelet::fbspwavf(lb, ub, m, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n));
+        keel::discard(stem::wavelet::fbspwavf(lb, ub, m, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
     Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -175,12 +176,12 @@ void gauswavf(const Value &lbVal, const Value &ubVal, const Value &nVal, const V
     const keel::usize n = keel::as<keel::usize>(argcheck::expectedPositiveInteger(
         argcheck::expectedReal(nVal, 3, "N", "gauswavf"), 3, "N", "gauswavf"));
     const keel::i32 p = pVal.isUnset() ? 1 : parseGaussOrder(pVal, "gaus", "gauswavf");
-    if (p < 1) throw Error("gauswavf: derivative order p must be >= 1", 0, 0, "gauswavf", "", "numkit:gauswavf:p");
+    if (p < 1 || p > 8) throw Error("gauswavf: derivative order p must be in [1, 8]", 0, 0, "gauswavf", "", "numkit:gauswavf:p");
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     if (n > 0u) {
-        (void)stem::wavelet::gauswavf(lb, ub, p, keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n));
+        keel::discard(stem::wavelet::gauswavf(lb, ub, p, keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
     Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -197,8 +198,8 @@ void cgauwavf(const Value &lbVal, const Value &ubVal, const Value &nVal, const V
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::COMPLEX, mr);
     if (n > 0u) {
-        (void)stem::wavelet::cgauwavf(lb, ub, p, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n), mr);
+        keel::discard(stem::wavelet::cgauwavf(lb, ub, p, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n), mr));
     }
     Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -314,14 +315,14 @@ void cwt(const Value &x,
     keel::f64 fmax = 0.0;
 
     argcheck::ArgParser parser(opts, "cwt", 2u);
-    (void)parser.tryPositionalEnum(wkind, kCwtWavelets, "WAVELET", false);
+    keel::discard(parser.tryPositionalEnum(wkind, kCwtWavelets, "WAVELET", false));
     if (parser.hasMore() && (parser.peek().isText()) &&
         parser.remaining() % 2u == 1u) {
         const keel::String raw = parser.peek().toString();
         throw Error(keel::format("cwt: WAVELET must be 'morse', 'amor', or 'bump' (got '{}')", raw),
                     0, 0, "cwt", "", "numkit:cwt:invalidWavelet");
     }
-    (void)parser.optionalPositionalReal(fs, "FS");
+    keel::discard(parser.optionalPositionalReal(fs, "FS"));
     parser.parse(
         argcheck::optInt(voicesPerOctave, "VoicesPerOctave", 1.0, 48.0).tag("invalidVoicesPerOctave"),
         argcheck::optReal(timeBandwidth, "TimeBandwidth").tag("invalidTimeBandwidth"),

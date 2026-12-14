@@ -165,43 +165,47 @@ template <keel::usize N> requires (N == 2u)
 /// @return           Reconstructed 1-D signal vector.
 [[nodiscard]] NUMKIT_WAVELET_API Value idwt(const Value &ca, const Value &cd, const Value &wnameOrLo, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
-/// @brief Multilevel 1-D wavelet decomposition (`[C, L] = wavedec(x, n, wname)`).
-/// @param x      Input signal vector.
-/// @param n      Positive integer decomposition level.
-/// @param wname  Wavelet name string.
-/// @param outs   Output slice `[C[, L]]`.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_WAVELET_API void wavedec(const Value &x, const Value &n, const Value &wname, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+/// @brief Multilevel 1-D wavelet decomposition (`[C, L] = wavedec(x, n, wnameOrLo[, hiD])`).
+/// @param x          Input signal vector.
+/// @param n          Positive integer decomposition level.
+/// @param wnameOrLo  Wavelet name string or analysis low-pass filter `Lo_D`.
+/// @param hiD        Optional analysis high-pass filter `Hi_D` when \p wnameOrLo is numeric.
+/// @param outs       Output slice `[C[, L]]`.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_WAVELET_API void wavedec(const Value &x, const Value &n, const Value &wnameOrLo, const Value &hiD, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
-/// @param x      Input signal vector.
-/// @param n      Positive integer decomposition level.
-/// @param wname  Wavelet name string.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Packed wavelet decomposition vector `C`.
-[[nodiscard]] inline Value wavedec(const Value &x, const Value &n, const Value &wname, keel::Allocator *mr = nullptr) {
-    Value out; wavedec(x, n, wname, keel::MutArrayRef<Value>(&out, 1u), mr); return out;
+/// @param x          Input signal vector.
+/// @param n          Positive integer decomposition level.
+/// @param wnameOrLo  Wavelet name string or analysis low-pass filter `Lo_D`.
+/// @param hiD        Optional analysis high-pass filter `Hi_D`.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           Packed wavelet decomposition vector `C`.
+[[nodiscard]] inline Value wavedec(const Value &x, const Value &n, const Value &wnameOrLo, const Value &hiD = Value(), keel::Allocator *mr = nullptr) {
+    Value out; wavedec(x, n, wnameOrLo, hiD, keel::MutArrayRef<Value>(&out, 1u), mr); return out;
 }
 
 /// @brief Typed multi-output @ref wavedec returning `[C, L]`.
-/// @tparam N     Output arity (`2`).
-/// @param x      Input signal vector.
-/// @param n      Positive integer decomposition level.
-/// @param wname  Wavelet name string.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Structured tuple `[C, L]`.
+/// @tparam N         Output arity (`2`).
+/// @param x          Input signal vector.
+/// @param n          Positive integer decomposition level.
+/// @param wnameOrLo  Wavelet name string or analysis low-pass filter `Lo_D`.
+/// @param hiD        Optional analysis high-pass filter `Hi_D`.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           Structured tuple `[C, L]`.
 template <keel::usize N> requires (N == 2u)
-[[nodiscard]] inline ValueOut<N> wavedec(const Value &x, const Value &n, const Value &wname, keel::Allocator *mr = nullptr) {
-    Value buf[N]; wavedec(x, n, wname, keel::MutArrayRef<Value>(buf, N), mr); return moveValueOut<N>(buf);
+[[nodiscard]] inline ValueOut<N> wavedec(const Value &x, const Value &n, const Value &wnameOrLo, const Value &hiD = Value(), keel::Allocator *mr = nullptr) {
+    Value buf[N]; wavedec(x, n, wnameOrLo, hiD, keel::MutArrayRef<Value>(buf, N), mr); return moveValueOut<N>(buf);
 }
 
-/// @brief Multilevel 1-D wavelet reconstruction (`waverec(C, L, wname)`).
-/// @param c      Packed coefficient vector from @ref wavedec.
-/// @param l      Bookkeeping length vector from @ref wavedec.
-/// @param wname  Wavelet name string.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Reconstructed signal vector.
-[[nodiscard]] NUMKIT_WAVELET_API Value waverec(const Value &c, const Value &l, const Value &wname, keel::Allocator *mr = nullptr);
+/// @brief Multilevel 1-D wavelet reconstruction (`waverec(C, L, wnameOrLo[, hiR])`).
+/// @param c          Packed coefficient vector from @ref wavedec.
+/// @param l          Bookkeeping length vector from @ref wavedec.
+/// @param wnameOrLo  Wavelet name string or synthesis low-pass filter `Lo_R`.
+/// @param hiR        Optional synthesis high-pass filter `Hi_R`.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           Reconstructed signal vector.
+[[nodiscard]] NUMKIT_WAVELET_API Value waverec(const Value &c, const Value &l, const Value &wnameOrLo, const Value &hiR = Value(), keel::Allocator *mr = nullptr);
 
 /// @brief Extract 1-D approximation coefficients (`appcoef(C, L, wnameOrLo[, ...])`).
 /// @param c          Packed coefficient vector.
@@ -272,15 +276,16 @@ template <keel::usize N> requires (N == 2u)
     Value buf[N]; wenergy(c, l, keel::MutArrayRef<Value>(buf, N), mr); return moveValueOut<N>(buf);
 }
 
-/// @brief Direct coefficient upsampling and synthesis filtering (`upcoef(type, x, wname[, n[, L]])`).
-/// @param type   `'a'` for approximation or `'d'` for detail.
-/// @param x      Coefficient vector.
-/// @param wname  Wavelet name string.
-/// @param n      Optional reconstruction depth (default `1`).
-/// @param len    Optional output crop length.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Upsampled and filtered signal vector.
-[[nodiscard]] NUMKIT_WAVELET_API Value upcoef(const Value &type, const Value &x, const Value &wname, const Value &n = Value(), const Value &len = Value(), keel::Allocator *mr = nullptr);
+/// @brief Direct coefficient upsampling and synthesis filtering (`upcoef(O, x, wnameOrLo[, ...])`).
+/// @param type       `'a'` for approximation or `'d'` for detail.
+/// @param x          Coefficient vector.
+/// @param wnameOrLo  Wavelet name string or synthesis low-pass filter `Lo_R`.
+/// @param arg4       Optional depth `N` (with wavelet name) or `Hi_R` (with custom filter).
+/// @param arg5       Optional crop length `L` or depth `N`.
+/// @param arg6       Optional crop length `L` with custom filters.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           Upsampled and filtered signal vector.
+[[nodiscard]] NUMKIT_WAVELET_API Value upcoef(const Value &type, const Value &x, const Value &wnameOrLo, const Value &arg4 = Value(), const Value &arg5 = Value(), const Value &arg6 = Value(), keel::Allocator *mr = nullptr);
 
 /// @brief Single-branch 1-D reconstruction (`wrcoef(type, C, L, wnameOrLo[, hiOrN[, nOpt]])`).
 /// @param type       `'a'` for approximation or `'d'` for detail.
@@ -295,90 +300,101 @@ template <keel::usize N> requires (N == 2u)
 
 // ── 2-D DWT & Multilevel ──────────────────────────────────────────────────────
 
-/// @brief Single-level 2-D separable DWT (`[cA, cH, cV, cD] = dwt2(X, wname)`).
-/// @param x      Input 2-D matrix.
-/// @param wname  Wavelet name string.
-/// @param outs   Output slice `[cA[, cH[, cV[, cD]]]]`.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_WAVELET_API void dwt2(const Value &x, const Value &wname, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+/// @brief Single-level 2-D separable DWT (`[cA, cH, cV, cD] = dwt2(X, wnameOrLo[, ...])`).
+/// @param x          Input 2-D matrix.
+/// @param wnameOrLo  Wavelet name string or analysis low-pass filter `Lo_D`.
+/// @param opts       Optional `Hi_D` and/or `'mode'` boundary Name-Value pair.
+/// @param outs       Output slice `[cA[, cH[, cV[, cD]]]]`.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_WAVELET_API void dwt2(const Value &x, const Value &wnameOrLo, keel::ArrayRef<Value> opts, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
-/// @param x      Input 2-D matrix.
-/// @param wname  Wavelet name string.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       2-D approximation matrix `cA`.
-[[nodiscard]] inline Value dwt2(const Value &x, const Value &wname, keel::Allocator *mr = nullptr) {
-    Value out; dwt2(x, wname, keel::MutArrayRef<Value>(&out, 1u), mr); return out;
+/// @param x          Input 2-D matrix.
+/// @param wnameOrLo  Wavelet name string or analysis low-pass filter `Lo_D`.
+/// @param opts       Optional `Hi_D` and/or `'mode'` Name-Value pair.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           2-D approximation matrix `cA`.
+[[nodiscard]] inline Value dwt2(const Value &x, const Value &wnameOrLo, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) {
+    Value out; dwt2(x, wnameOrLo, opts, keel::MutArrayRef<Value>(&out, 1u), mr); return out;
 }
 
 /// @brief Typed multi-output @ref dwt2 returning `[cA, cH[, cV[, cD]]]`.
-/// @tparam N     Number of outputs (`2 <= N <= 4`).
-/// @param x      Input 2-D matrix.
-/// @param wname  Wavelet name string.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Structured tuple of 2-D subband matrices.
+/// @tparam N         Number of outputs (`2 <= N <= 4`).
+/// @param x          Input 2-D matrix.
+/// @param wnameOrLo  Wavelet name string or analysis low-pass filter `Lo_D`.
+/// @param opts       Optional `Hi_D` and/or `'mode'` Name-Value pair.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           Structured tuple of 2-D subband matrices.
 template <keel::usize N> requires (N >= 2u && N <= 4u)
-[[nodiscard]] inline ValueOut<N> dwt2(const Value &x, const Value &wname, keel::Allocator *mr = nullptr) {
-    Value buf[N]; dwt2(x, wname, keel::MutArrayRef<Value>(buf, N), mr); return moveValueOut<N>(buf);
+[[nodiscard]] inline ValueOut<N> dwt2(const Value &x, const Value &wnameOrLo, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr) {
+    Value buf[N]; dwt2(x, wnameOrLo, opts, keel::MutArrayRef<Value>(buf, N), mr); return moveValueOut<N>(buf);
 }
 
-/// @brief Single-level inverse 2-D separable DWT (`idwt2(cA, cH, cV, cD, wname[, siz])`).
-/// @param ca     Approximation subband.
-/// @param ch     Horizontal detail subband.
-/// @param cv     Vertical detail subband.
-/// @param cd     Diagonal detail subband.
-/// @param wname  Wavelet name string.
-/// @param siz    Optional two-element `[rows, cols]` target output size.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Reconstructed 2-D matrix.
-[[nodiscard]] NUMKIT_WAVELET_API Value idwt2(const Value &ca, const Value &ch, const Value &cv, const Value &cd, const Value &wname, const Value &siz = Value(), keel::Allocator *mr = nullptr);
+/// @brief Single-level inverse 2-D separable DWT (`idwt2(cA, cH, cV, cD, wnameOrLo[, ...])`).
+/// @param ca         Approximation subband (or empty `[]`).
+/// @param ch         Horizontal detail subband (or empty `[]`).
+/// @param cv         Vertical detail subband (or empty `[]`).
+/// @param cd         Diagonal detail subband (or empty `[]`).
+/// @param wnameOrLo  Wavelet name string or synthesis low-pass filter `Lo_R`.
+/// @param opt1       Optional `Hi_R`, target `siz`, or `'mode'` key.
+/// @param opt2       Optional `siz` or `'mode'` key/value.
+/// @param opt3       Optional `'mode'` key or value.
+/// @param opt4       Optional `'mode'` value.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           Reconstructed 2-D matrix.
+[[nodiscard]] NUMKIT_WAVELET_API Value idwt2(const Value &ca, const Value &ch, const Value &cv, const Value &cd, const Value &wnameOrLo, const Value &opt1 = Value(), const Value &opt2 = Value(), const Value &opt3 = Value(), const Value &opt4 = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief Multilevel 2-D wavelet decomposition (`[C, S] = wavedec2(X, n, wname)`).
-/// @param x      Input 2-D matrix.
-/// @param n      Positive integer decomposition level.
-/// @param wname  Wavelet name string.
-/// @param outs   Output slice `[C[, S]]`.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-NUMKIT_WAVELET_API void wavedec2(const Value &x, const Value &n, const Value &wname, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
+/// @brief Multilevel 2-D wavelet decomposition (`[C, S] = wavedec2(X, n, wnameOrLo[, hiD])`).
+/// @param x          Input 2-D matrix.
+/// @param n          Positive integer decomposition level.
+/// @param wnameOrLo  Wavelet name string or analysis low-pass filter `Lo_D`.
+/// @param hiD        Optional analysis high-pass filter `Hi_D`.
+/// @param outs       Output slice `[C[, S]]`.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+NUMKIT_WAVELET_API void wavedec2(const Value &x, const Value &n, const Value &wnameOrLo, const Value &hiD, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
-/// @param x      Input 2-D matrix.
-/// @param n      Positive integer decomposition level.
-/// @param wname  Wavelet name string.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Packed 2-D decomposition vector `C`.
-[[nodiscard]] inline Value wavedec2(const Value &x, const Value &n, const Value &wname, keel::Allocator *mr = nullptr) {
-    Value out; wavedec2(x, n, wname, keel::MutArrayRef<Value>(&out, 1u), mr); return out;
+/// @param x          Input 2-D matrix.
+/// @param n          Positive integer decomposition level.
+/// @param wnameOrLo  Wavelet name string or analysis low-pass filter `Lo_D`.
+/// @param hiD        Optional analysis high-pass filter `Hi_D`.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           Packed 2-D decomposition vector `C`.
+[[nodiscard]] inline Value wavedec2(const Value &x, const Value &n, const Value &wnameOrLo, const Value &hiD = Value(), keel::Allocator *mr = nullptr) {
+    Value out; wavedec2(x, n, wnameOrLo, hiD, keel::MutArrayRef<Value>(&out, 1u), mr); return out;
 }
 
 /// @brief Typed multi-output @ref wavedec2 returning `[C, S]`.
-/// @tparam N     Output arity (`2`).
-/// @param x      Input 2-D matrix.
-/// @param n      Positive integer decomposition level.
-/// @param wname  Wavelet name string.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Structured tuple `[C, S]`.
+/// @tparam N         Output arity (`2`).
+/// @param x          Input 2-D matrix.
+/// @param n          Positive integer decomposition level.
+/// @param wnameOrLo  Wavelet name string or analysis low-pass filter `Lo_D`.
+/// @param hiD        Optional analysis high-pass filter `Hi_D`.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           Structured tuple `[C, S]`.
 template <keel::usize N> requires (N == 2u)
-[[nodiscard]] inline ValueOut<N> wavedec2(const Value &x, const Value &n, const Value &wname, keel::Allocator *mr = nullptr) {
-    Value buf[N]; wavedec2(x, n, wname, keel::MutArrayRef<Value>(buf, N), mr); return moveValueOut<N>(buf);
+[[nodiscard]] inline ValueOut<N> wavedec2(const Value &x, const Value &n, const Value &wnameOrLo, const Value &hiD = Value(), keel::Allocator *mr = nullptr) {
+    Value buf[N]; wavedec2(x, n, wnameOrLo, hiD, keel::MutArrayRef<Value>(buf, N), mr); return moveValueOut<N>(buf);
 }
 
-/// @brief Multilevel 2-D wavelet reconstruction (`waverec2(C, S, wname)`).
-/// @param c      Packed 2-D coefficient vector.
-/// @param s      Bookkeeping size matrix `S`.
-/// @param wname  Wavelet name string.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Reconstructed 2-D matrix.
-[[nodiscard]] NUMKIT_WAVELET_API Value waverec2(const Value &c, const Value &s, const Value &wname, keel::Allocator *mr = nullptr);
+/// @brief Multilevel 2-D wavelet reconstruction (`waverec2(C, S, wnameOrLo[, hiR])`).
+/// @param c          Packed 2-D coefficient vector.
+/// @param s          Bookkeeping size matrix `S`.
+/// @param wnameOrLo  Wavelet name string or synthesis low-pass filter `Lo_R`.
+/// @param hiR        Optional synthesis high-pass filter `Hi_R`.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           Reconstructed 2-D matrix.
+[[nodiscard]] NUMKIT_WAVELET_API Value waverec2(const Value &c, const Value &s, const Value &wnameOrLo, const Value &hiR = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief Extract 2-D approximation coefficients (`appcoef2(C, S, wname[, level])`).
-/// @param c      Packed 2-D coefficient vector.
-/// @param s      Bookkeeping size matrix `S`.
-/// @param wname  Wavelet name string.
-/// @param level  Optional target approximation level (default coarsest).
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       2-D approximation coefficient matrix.
-[[nodiscard]] NUMKIT_WAVELET_API Value appcoef2(const Value &c, const Value &s, const Value &wname, const Value &level = Value(), keel::Allocator *mr = nullptr);
+/// @brief Extract 2-D approximation coefficients (`appcoef2(C, S, wnameOrLo[, ...])`).
+/// @param c          Packed 2-D coefficient vector.
+/// @param s          Bookkeeping size matrix `S`.
+/// @param wnameOrLo  Wavelet name string or synthesis low-pass filter `Lo_R`.
+/// @param arg4       Optional target level (with wavelet name) or `Hi_R` filter.
+/// @param arg5       Optional target level when custom `Lo_R`/`Hi_R` filters are provided.
+/// @param mr         Memory resource for output allocation (`nullptr` for process default).
+/// @return           2-D approximation coefficient matrix.
+[[nodiscard]] NUMKIT_WAVELET_API Value appcoef2(const Value &c, const Value &s, const Value &wnameOrLo, const Value &arg4 = Value(), const Value &arg5 = Value(), keel::Allocator *mr = nullptr);
 
 /// @brief Extract 2-D detail coefficients (`detcoef2(type, C, S, level)`).
 /// @param type   Orientation (`'h'`, `'v'`, `'d'`, or `'all'`).
@@ -505,59 +521,57 @@ template <keel::usize N> requires (N == 2u)
 /// @return      Thresholded array.
 [[nodiscard]] NUMKIT_WAVELET_API Value wthresh(const Value &x, const Value &sorh, const Value &t, keel::Allocator *mr = nullptr);
 
-/// @brief Compute wavelet entropy (`wentropy(X, type[, p])`).
-/// @param x     Numeric input array.
-/// @param type  Entropy functional (`'shannon'`, `'log energy'`, `'threshold'`, `'sure'`, `'norm'`).
-/// @param p     Optional parameter for `'threshold'`, `'sure'`, or `'norm'`.
+/// @brief Compute wavelet entropy (`wentropy(X[, ...])`).
+/// @param x     Numeric input vector or coefficients.
+/// @param opts  Optional legacy `[type[, p]]` or modern Name-Value pairs (`'Entropy'`, `'Exponent'`, `'Level'`, `'Wavelet'`, `'Boundary'`).
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
-/// @return      Scalar entropy value.
-[[nodiscard]] NUMKIT_WAVELET_API Value wentropy(const Value &x, const Value &type, const Value &p = Value(), keel::Allocator *mr = nullptr);
+/// @return      Scalar legacy entropy or per-band MODWT entropy vector.
+[[nodiscard]] NUMKIT_WAVELET_API Value wentropy(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
-/// @brief Default denoising/compression parameters (`[thr, sorh, keepapp] = ddencmp(opt, type, x)`).
+/// @brief Default denoising/compression parameters (`[thr, sorh, keepapp[, crit]] = ddencmp(opt, type, x)`).
 /// @param opt   `'den'` for denoising or `'cmp'` for compression.
-/// @param type  `'wv'` for wavelet transform.
-/// @param x     Input signal vector.
-/// @param outs  Output slice `[thr[, sorh[, keepapp]]]`.
+/// @param type  `'wv'` for wavelet or `'wp'` for wavelet packet.
+/// @param x     Input 1-D vector or 2-D matrix.
+/// @param outs  Output slice `[thr[, sorh[, keepapp[, crit]]]]`.
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 NUMKIT_WAVELET_API void ddencmp(const Value &opt, const Value &type, const Value &x, keel::MutArrayRef<Value> outs, keel::Allocator *mr = nullptr);
 
 /// @overload
 /// @param opt   `'den'` or `'cmp'`.
-/// @param type  `'wv'`.
-/// @param x     Input signal vector.
+/// @param type  `'wv'` or `'wp'`.
+/// @param x     Input 1-D vector or 2-D matrix.
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
 /// @return      Default scalar threshold `thr`.
 [[nodiscard]] inline Value ddencmp(const Value &opt, const Value &type, const Value &x, keel::Allocator *mr = nullptr) {
     Value out; ddencmp(opt, type, x, keel::MutArrayRef<Value>(&out, 1u), mr); return out;
 }
 
-/// @brief Typed multi-output @ref ddencmp returning `[thr, sorh[, keepapp]]`.
-/// @tparam N    Number of outputs (`2 <= N <= 3`).
+/// @brief Typed multi-output @ref ddencmp returning `[thr, sorh[, keepapp[, crit]]]`.
+/// @tparam N    Number of outputs (`2 <= N <= 4`).
 /// @param opt   `'den'` or `'cmp'`.
-/// @param type  `'wv'`.
-/// @param x     Input signal vector.
+/// @param type  `'wv'` or `'wp'`.
+/// @param x     Input 1-D vector or 2-D matrix.
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
-/// @return      Structured tuple `[thr, sorh[, keepapp]]`.
-template <keel::usize N> requires (N >= 2u && N <= 3u)
+/// @return      Structured tuple `[thr, sorh[, keepapp[, crit]]]`.
+template <keel::usize N> requires (N >= 2u && N <= 4u)
 [[nodiscard]] inline ValueOut<N> ddencmp(const Value &opt, const Value &type, const Value &x, keel::Allocator *mr = nullptr) {
     Value buf[N]; ddencmp(opt, type, x, keel::MutArrayRef<Value>(buf, N), mr); return moveValueOut<N>(buf);
 }
 
-/// @brief Estimate per-level noise standard deviation (`wnoisest(C, L, S)`).
-/// @param c   Packed 1-D decomposition vector.
-/// @param l   Bookkeeping length vector.
-/// @param s   Vector of 1-based detail levels to estimate.
+/// @brief Estimate noise standard deviation (`wnoisest(C[, L[, S]])`).
+/// @param c   Packed 1-D decomposition vector, cell array of detail vectors, or numeric matrix.
+/// @param l   Optional bookkeeping length vector.
+/// @param s   Optional vector of 1-based detail levels to estimate.
 /// @param mr  Memory resource for output allocation (`nullptr` for process default).
 /// @return    Row vector of MAD noise estimates.
-[[nodiscard]] NUMKIT_WAVELET_API Value wnoisest(const Value &c, const Value &l, const Value &s, keel::Allocator *mr = nullptr);
+[[nodiscard]] NUMKIT_WAVELET_API Value wnoisest(const Value &c, const Value &l = Value(), const Value &s = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief VisuShrink 1-D wavelet denoising (`wdenoise(x[, level[, wname]])`).
-/// @param x      Input 1-D signal vector.
-/// @param level  Optional positive decomposition level.
-/// @param wname  Optional wavelet name (default `'sym4'`).
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Denoised signal vector.
-[[nodiscard]] NUMKIT_WAVELET_API Value wdenoise(const Value &x, const Value &level = Value(), const Value &wname = Value(), keel::Allocator *mr = nullptr);
+/// @brief 1-D wavelet denoising (`wdenoise(x[, ...])`).
+/// @param x     Input signal vector or column-wise matrix.
+/// @param opts  Optional level and/or Name-Value options (`'Wavelet'`, `'DenoisingMethod'`, `'ThresholdRule'`, `'NoiseEstimate'`).
+/// @param mr    Memory resource for output allocation (`nullptr` for process default).
+/// @return      Denoised array matching \p x shape.
+[[nodiscard]] NUMKIT_WAVELET_API Value wdenoise(const Value &x, keel::ArrayRef<Value> opts = {}, keel::Allocator *mr = nullptr);
 
 /// @brief 1-D wavelet packet tree decomposition (`wpdec(x, n, wname[, ent[, p]])`).
 /// @param x      Input 1-D signal vector.
@@ -677,20 +691,22 @@ template <keel::usize N> requires (N == 2u)
 /// @return     Reconstructed 1-D vector preserving floating/integer class.
 [[nodiscard]] NUMKIT_WAVELET_API Value iswt(const Value &in1, const Value &in2, const Value &in3 = Value(), const Value &in4 = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief Maximal-overlap discrete wavelet transform (`modwt(x[, wnameOrLev[, levOrWname]])`).
+/// @brief Maximal-overlap discrete wavelet transform (`modwt(x[, wnameOrLev[, levOrWname[, boundary]]])`).
 /// @param x     Input 1-D signal vector.
-/// @param opt1  Optional wavelet name (default `'sym4'`) or level.
-/// @param opt2  Optional level (default `floor(log2(N))`) or wavelet name.
+/// @param opt1  Optional wavelet name (default `'sym4'`), level, or boundary mode.
+/// @param opt2  Optional level, wavelet name, or boundary mode.
+/// @param opt3  Optional boundary condition (`'periodic'` default or `'reflection'`).
 /// @param mr    Memory resource for output allocation (`nullptr` for process default).
-/// @return      MODWT coefficient matrix of size `(lev + 1) x N`.
-[[nodiscard]] NUMKIT_WAVELET_API Value modwt(const Value &x, const Value &opt1 = Value(), const Value &opt2 = Value(), keel::Allocator *mr = nullptr);
+/// @return      MODWT coefficient matrix of size `(lev + 1) x M`.
+[[nodiscard]] NUMKIT_WAVELET_API Value modwt(const Value &x, const Value &opt1 = Value(), const Value &opt2 = Value(), const Value &opt3 = Value(), keel::Allocator *mr = nullptr);
 
-/// @brief Inverse maximal-overlap discrete wavelet transform (`imodwt(W, wname)`).
-/// @param w      MODWT coefficient matrix from @ref modwt.
-/// @param wname  Wavelet name string.
-/// @param mr     Memory resource for output allocation (`nullptr` for process default).
-/// @return       Reconstructed 1-D signal vector.
-[[nodiscard]] NUMKIT_WAVELET_API Value imodwt(const Value &w, const Value &wname, keel::Allocator *mr = nullptr);
+/// @brief Inverse maximal-overlap discrete wavelet transform (`imodwt(W[, wname[, boundary]])`).
+/// @param w         MODWT coefficient matrix from @ref modwt.
+/// @param wname     Optional wavelet name string (default `'sym4'`).
+/// @param boundary  Optional boundary condition (`'periodic'` or `'reflection'`).
+/// @param mr        Memory resource for output allocation (`nullptr` for process default).
+/// @return          Reconstructed 1-D signal vector.
+[[nodiscard]] NUMKIT_WAVELET_API Value imodwt(const Value &w, const Value &wname = Value(), const Value &boundary = Value(), keel::Allocator *mr = nullptr);
 
 // ── Continuous Wavelet Shapes, Frequency & CWT ────────────────────────────────
 

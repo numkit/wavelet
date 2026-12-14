@@ -9,6 +9,7 @@ namespace {
 void dwtWithFilters(const Value &x,
                     keel::ArrayRef<keel::f64> loD,
                     keel::ArrayRef<keel::f64> hiD,
+                    stem::wavelet::ExtendMode mode,
                     keel::MutArrayRef<Value> outs,
                     keel::Allocator *mr)
 {
@@ -16,18 +17,22 @@ void dwtWithFilters(const Value &x,
         throw Error("dwt: filter length < 2 or Lo_D/Hi_D length mismatch",
                     0, 0, "dwt", "", "numkit:dwt:filt");
     }
+    const bool isCol = internal::isColVec(x);
     if (x.numel() == 0u) {
-        Value::fillOutputs(outs, 2u, [&](keel::usize) { return Value::matrix(1u, 0u, ValueType::DOUBLE, mr); });
+        const keel::usize er = isCol ? 0u : 1u;
+        const keel::usize ec = isCol ? 1u : 0u;
+        Value::fillOutputs(outs, 2u, [&](keel::usize) { return Value::matrix(er, ec, ValueType::DOUBLE, mr); });
         return;
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::dwt(x.viewDouble(scratch), loD, hiD, mr);
+    auto res = stem::wavelet::dwt(x.viewDouble(scratch), loD, hiD, mode, mr);
     if (!res.is_ok()) {
         throw Error("dwt: filter length < 2 or Lo_D/Hi_D length mismatch",
                     0, 0, "dwt", "", "numkit:dwt:filt");
     }
     Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
-        return internal::rowFromReal(idx == 0u ? res->ca.as_ref() : res->cd.as_ref(), ValueType::DOUBLE, mr);
+        return internal::vecFromReal(idx == 0u ? res->ca.as_ref() : res->cd.as_ref(),
+                                     isCol, ValueType::DOUBLE, mr);
     });
 }
 
@@ -36,23 +41,25 @@ Value idwtWithFilters(const Value &ca,
                       keel::ArrayRef<keel::f64> loR,
                       keel::ArrayRef<keel::f64> hiR,
                       keel::i64 len,
+                      stem::wavelet::ExtendMode mode,
                       keel::Allocator *mr)
 {
     if (loR.size() < 2u || hiR.size() != loR.size()) {
         throw Error("idwt: filter length < 2 or Lo_R/Hi_R length mismatch",
                     0, 0, "idwt", "", "numkit:idwt:filt");
     }
-    const bool wantSingle = (ca.type() == ValueType::SINGLE);
+    const bool wantSingle = (ca.type() == ValueType::SINGLE || cd.type() == ValueType::SINGLE);
     const ValueType outType = wantSingle ? ValueType::SINGLE : ValueType::DOUBLE;
+    const bool isCol = !ca.isEmpty() ? internal::isColVec(ca) : internal::isColVec(cd);
     if (ca.numel() == 0u && cd.numel() == 0u) {
-        return Value::matrix(1u, 0u, outType, mr);
+        return Value::matrix(isCol ? 0u : 1u, isCol ? 1u : 0u, outType, mr);
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::idwt(ca.viewDouble(scratch), cd.viewDouble(scratch), loR, hiR, len, mr);
+    auto res = stem::wavelet::idwt(ca.viewDouble(scratch), cd.viewDouble(scratch), loR, hiR, len, mode, mr);
     if (!res.is_ok()) {
         throw Error("idwt: incompatible cA and cD lengths", 0, 0, "idwt", "", "numkit:idwt:size");
     }
-    return internal::rowFromReal(res->as_ref(), outType, mr);
+    return internal::vecFromReal(res->as_ref(), isCol, outType, mr);
 }
 
 Value appcoefWithFilters(const Value &c,
@@ -60,6 +67,7 @@ Value appcoefWithFilters(const Value &c,
                          keel::ArrayRef<keel::f64> loR,
                          keel::ArrayRef<keel::f64> hiR,
                          keel::i32 level,
+                         stem::wavelet::ExtendMode mode,
                          keel::Allocator *mr)
 {
     if (l.numel() < 3u) {
@@ -70,16 +78,17 @@ Value appcoefWithFilters(const Value &c,
     if (target < 0 || target > nMax) {
         throw Error("appcoef: level out of range", 0, 0, "appcoef", "", "numkit:appcoef:level");
     }
+    const bool isCol = internal::isColVec(c);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto lv = internal::readBookkeeping1D(l, "appcoef", "numkit:appcoef:bounds", mr);
-    auto res = stem::wavelet::appcoef(c.viewDouble(scratch), lv.as_ref(), loR, hiR, target, mr);
+    auto res = stem::wavelet::appcoef(c.viewDouble(scratch), lv.as_ref(), loR, hiR, target, mode, mr);
     if (!res.is_ok()) {
         throw Error("appcoef: C/L bounds", 0, 0, "appcoef", "", "numkit:appcoef:bounds");
     }
-    return internal::rowFromReal(res->as_ref(), ValueType::DOUBLE, mr);
+    return internal::vecFromReal(res->as_ref(), isCol, ValueType::DOUBLE, mr);
 }
 
-Value detcoefSingle(const Value &c, const Value &l, keel::i32 level, keel::Allocator *mr)
+Value detcoefSingle(const Value &c, const Value &l, keel::i32 level, bool isCol, keel::Allocator *mr)
 {
     if (l.numel() < 3u) {
         throw Error("detcoef: L too short", 0, 0, "detcoef", "", "numkit:detcoef:size");
@@ -94,7 +103,7 @@ Value detcoefSingle(const Value &c, const Value &l, keel::i32 level, keel::Alloc
     if (!res.is_ok()) {
         throw Error("detcoef: C/L bounds", 0, 0, "detcoef", "", "numkit:detcoef:bounds");
     }
-    return internal::rowFromReal(res->as_ref(), ValueType::DOUBLE, mr);
+    return internal::vecFromReal(res->as_ref(), isCol, ValueType::DOUBLE, mr);
 }
 
 keel::i32 parseOptionalLength(keel::ArrayRef<Value> opts,
@@ -131,19 +140,19 @@ void dwt(const Value &x,
 {
     argcheck::checkNargin(2u + opts.size(), 2u, 5u, "dwt");
     if (wnameOrLo.isText()) {
-        internal::validateSymModeOpts("dwt", opts, 3u);
+        const auto mode = internal::parseModeOpt("dwt", opts, 3u);
         const auto fb = internal::lookupFilterBank(wnameOrLo.toString(), mr);
-        dwtWithFilters(x, fb.lo_d.as_ref(), fb.hi_d.as_ref(), outs, mr);
+        dwtWithFilters(x, fb.lo_d.as_ref(), fb.hi_d.as_ref(), mode, outs, mr);
         return;
     }
     if (opts.empty() || opts[0].isText()) {
         throw Error("dwt: custom-filter form requires (x, Lo_D, Hi_D)",
                     0, 0, "dwt", "", "numkit:dwt:nargin");
     }
-    internal::validateSymModeOpts("dwt", opts.slice(1u), 4u);
+    const auto mode = internal::parseModeOpt("dwt", opts.slice(1u), 4u);
     const keel::Array<keel::f64> loD = wnameOrLo.toDoubleArray(mr);
     const keel::Array<keel::f64> hiD = opts[0].toDoubleArray(mr);
-    dwtWithFilters(x, loD.as_ref(), hiD.as_ref(), outs, mr);
+    dwtWithFilters(x, loD.as_ref(), hiD.as_ref(), mode, outs, mr);
 }
 
 Value idwt(const Value &ca,
@@ -156,50 +165,77 @@ Value idwt(const Value &ca,
     keel::usize modeStart = 0u;
     if (wnameOrLo.isText()) {
         const keel::i64 len = parseOptionalLength(opts, 0u, modeStart);
-        internal::validateSymModeOpts("idwt", opts.slice(modeStart), 4u + modeStart);
+        const auto mode = internal::parseModeOpt("idwt", opts.slice(modeStart), 4u + modeStart);
         const auto fb = internal::lookupFilterBank(wnameOrLo.toString(), mr);
-        return idwtWithFilters(ca, cd, fb.lo_r.as_ref(), fb.hi_r.as_ref(), len, mr);
+        return idwtWithFilters(ca, cd, fb.lo_r.as_ref(), fb.hi_r.as_ref(), len, mode, mr);
     }
     if (opts.empty() || opts[0].isText()) {
         throw Error("idwt: custom-filter form requires (cA, cD, Lo_R, Hi_R)",
                     0, 0, "idwt", "", "numkit:idwt:nargin");
     }
     const keel::i64 len = parseOptionalLength(opts, 1u, modeStart);
-    internal::validateSymModeOpts("idwt", opts.slice(modeStart), 4u + modeStart);
+    const auto mode = internal::parseModeOpt("idwt", opts.slice(modeStart), 4u + modeStart);
     const keel::Array<keel::f64> loR = wnameOrLo.toDoubleArray(mr);
     const keel::Array<keel::f64> hiR = opts[0].toDoubleArray(mr);
-    return idwtWithFilters(ca, cd, loR.as_ref(), hiR.as_ref(), len, mr);
+    return idwtWithFilters(ca, cd, loR.as_ref(), hiR.as_ref(), len, mode, mr);
 }
 
 void wavedec(const Value &x,
              const Value &n,
-             const Value &wname,
+             const Value &wnameOrLo,
+             const Value &hiDVal,
              keel::MutArrayRef<Value> outs,
              keel::Allocator *mr)
 {
     const keel::i32 level = argcheck::expectedPositiveInteger(
         argcheck::expectedReal(n, 2, "level", "wavedec"), 2, "level", "wavedec");
-    const auto fb = internal::lookupFilterBank(internal::argString(wname), mr);
+    keel::Array<keel::f64> loStorage(mr);
+    keel::Array<keel::f64> hiStorage(mr);
+    if (wnameOrLo.isText()) {
+        if (!hiDVal.isUnset()) argcheck::checkNargin(4u, 3u, 3u, "wavedec");
+        auto fb = internal::lookupFilterBank(wnameOrLo.toString(), mr);
+        loStorage = keel::move(fb.lo_d);
+        hiStorage = keel::move(fb.hi_d);
+    } else {
+        if (hiDVal.isUnset()) {
+            throw Error("wavedec: custom-filter form requires (x, n, Lo_D, Hi_D)",
+                        0, 0, "wavedec", "", "numkit:wavedec:nargin");
+        }
+        loStorage = internal::readRealFilterVec(
+            wnameOrLo, "wavedec", "numkit:wavedec:inputType", "wavedec: filter must be real numeric");
+        hiStorage = internal::readRealFilterVec(
+            hiDVal, "wavedec", "numkit:wavedec:inputType", "wavedec: filter must be real numeric");
+        if (loStorage.size() < 2u || hiStorage.size() != loStorage.size()) {
+            throw Error("wavedec: filter length < 2 or Lo_D/Hi_D mismatch",
+                        0, 0, "wavedec", "", "numkit:wavedec:filt");
+        }
+    }
+    const bool isCol = internal::isColVec(x);
     const keel::usize lenX = x.numel();
     if (lenX == 0u) {
+        const keel::usize lLen = keel::as<keel::usize>(level) + 2u;
         Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
-            return Value::matrix(1u, idx == 0u ? 0u : keel::as<keel::usize>(level) + 2u,
-                                 ValueType::DOUBLE, mr);
+            if (idx == 0u) return Value::matrix(isCol ? 0u : 1u, isCol ? 1u : 0u, ValueType::DOUBLE, mr);
+            return Value::matrix(isCol ? lLen : 1u, isCol ? 1u : lLen, ValueType::DOUBLE, mr);
         });
         return;
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::wavedec(x.viewDouble(scratch), level, fb, mr);
+    auto res = stem::wavelet::wavedec(x.viewDouble(scratch), level, loStorage.as_ref(), hiStorage.as_ref(), mr);
     if (!res.is_ok()) {
         throw Error("wavedec: failed to decompose signal", 0, 0, "wavedec", "", "numkit:wavedec:failed");
     }
     Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
-        if (idx == 0u) return internal::rowFromReal(res->c.as_ref(), ValueType::DOUBLE, mr);
-        return Value::fromVector(res->l.as_ref(), /*asRow=*/true, ValueType::DOUBLE, mr);
+        if (idx == 0u) return internal::vecFromReal(res->c.as_ref(), isCol, ValueType::DOUBLE, mr);
+        return Value::fromVector(res->l.as_ref(), /*asRow=*/!isCol, ValueType::DOUBLE, mr);
     });
 }
 
-Value waverec(const Value &c, const Value &l, const Value &wname, keel::Allocator *mr)
+Value waverec(const Value &c,
+              const Value &l,
+              const Value &wnameOrLo,
+              const Value &hiRVal,
+              keel::Allocator *mr)
 {
     if (l.numel() < 3u) {
         throw Error("waverec: L must have at least 3 entries", 0, 0, "waverec", "", "numkit:waverec:size");
@@ -209,13 +245,34 @@ Value waverec(const Value &c, const Value &l, const Value &wname, keel::Allocato
     if (needed > c.numel()) {
         throw Error("waverec: C/L mismatch", 0, 0, "waverec", "", "numkit:waverec:bounds");
     }
-    const auto fb = internal::lookupFilterBank(internal::argString(wname), mr);
+    keel::Array<keel::f64> loStorage(mr);
+    keel::Array<keel::f64> hiStorage(mr);
+    if (wnameOrLo.isText()) {
+        if (!hiRVal.isUnset()) argcheck::checkNargin(4u, 3u, 3u, "waverec");
+        auto fb = internal::lookupFilterBank(wnameOrLo.toString(), mr);
+        loStorage = keel::move(fb.lo_r);
+        hiStorage = keel::move(fb.hi_r);
+    } else {
+        if (hiRVal.isUnset()) {
+            throw Error("waverec: custom-filter form requires (C, L, Lo_R, Hi_R)",
+                        0, 0, "waverec", "", "numkit:waverec:nargin");
+        }
+        loStorage = internal::readRealFilterVec(
+            wnameOrLo, "waverec", "numkit:waverec:inputType", "waverec: filter must be real numeric");
+        hiStorage = internal::readRealFilterVec(
+            hiRVal, "waverec", "numkit:waverec:inputType", "waverec: filter must be real numeric");
+        if (loStorage.size() < 2u || hiStorage.size() != loStorage.size()) {
+            throw Error("waverec: filter length < 2 or Lo_R/Hi_R mismatch",
+                        0, 0, "waverec", "", "numkit:waverec:filt");
+        }
+    }
+    const bool isCol = internal::isColVec(c);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::waverec(c.viewDouble(scratch), lv.as_ref(), fb, mr);
+    auto res = stem::wavelet::waverec(c.viewDouble(scratch), lv.as_ref(), loStorage.as_ref(), hiStorage.as_ref(), mr);
     if (!res.is_ok()) {
         throw Error("waverec: C/L mismatch", 0, 0, "waverec", "", "numkit:waverec:bounds");
     }
-    return internal::rowFromReal(res->as_ref(), ValueType::DOUBLE, mr);
+    return internal::vecFromReal(res->as_ref(), isCol, ValueType::DOUBLE, mr);
 }
 
 Value appcoef(const Value &c,
@@ -234,9 +291,9 @@ Value appcoef(const Value &c,
                 argcheck::expectedReal(opts[0], 4, "N", "appcoef"), 4, "N", "appcoef");
             modeStart = 1u;
         }
-        internal::validateSymModeOpts("appcoef", opts.slice(modeStart), 4u + modeStart);
+        const auto mode = internal::parseModeOpt("appcoef", opts.slice(modeStart), 4u + modeStart);
         const auto fb = internal::lookupFilterBank(wnameOrLo.toString(), mr);
-        return appcoefWithFilters(c, l, fb.lo_r.as_ref(), fb.hi_r.as_ref(), level, mr);
+        return appcoefWithFilters(c, l, fb.lo_r.as_ref(), fb.hi_r.as_ref(), level, mode, mr);
     }
     if (opts.empty() || opts[0].isText()) {
         throw Error("appcoef: custom-filter form requires (C, L, Lo_R, Hi_R)",
@@ -249,12 +306,12 @@ Value appcoef(const Value &c,
             argcheck::expectedReal(opts[1], 5, "N", "appcoef"), 5, "N", "appcoef");
         modeStart = 2u;
     }
-    internal::validateSymModeOpts("appcoef", opts.slice(modeStart), 4u + modeStart);
+    const auto mode = internal::parseModeOpt("appcoef", opts.slice(modeStart), 4u + modeStart);
     const auto loR = internal::readRealFilterVec(
         wnameOrLo, "appcoef", "numkit:appcoef:inputType", "appcoef: filter coefficients must be real numeric");
     const auto hiR = internal::readRealFilterVec(
         opts[0], "appcoef", "numkit:appcoef:inputType", "appcoef: filter coefficients must be real numeric");
-    return appcoefWithFilters(c, l, loR.as_ref(), hiR.as_ref(), level, mr);
+    return appcoefWithFilters(c, l, loR.as_ref(), hiR.as_ref(), level, mode, mr);
 }
 
 void detcoef(const Value &c,
@@ -264,13 +321,14 @@ void detcoef(const Value &c,
              keel::MutArrayRef<Value> outs,
              keel::Allocator *mr)
 {
+    const bool isCol = internal::isColVec(c);
     if (levels.isUnset()) {
         const keel::i64 maxLev = keel::as<keel::i64>(l.numel()) - 2;
         if (maxLev < 1) {
             throw Error("detcoef: L is too short to infer a default level",
                         0, 0, "detcoef", "", "numkit:detcoef:size");
         }
-        if (!outs.empty()) outs[0] = detcoefSingle(c, l, keel::as<keel::i32>(maxLev), mr);
+        if (!outs.empty()) outs[0] = detcoefSingle(c, l, keel::as<keel::i32>(maxLev), isCol, mr);
         return;
     }
 
@@ -286,7 +344,7 @@ void detcoef(const Value &c,
         if (!outs.empty()) {
             outs[0] = Value::cellFromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
                 const keel::i32 lev = argcheck::expectedPositiveInteger(lv[col], 3, "level", "detcoef");
-                return detcoefSingle(c, l, lev, mr);
+                return detcoefSingle(c, l, lev, isCol, mr);
             });
         }
         return;
@@ -302,7 +360,7 @@ void detcoef(const Value &c,
         const keel::usize nCols = keel::as<keel::usize>(keel::max<keel::i64>(0, maxLev));
         if (!outs.empty()) {
             outs[0] = Value::cellFromGrid(1u, nCols, mr, [&](keel::usize, keel::usize col) {
-                return detcoefSingle(c, l, keel::as<keel::i32>(col + 1u), mr);
+                return detcoefSingle(c, l, keel::as<keel::i32>(col + 1u), isCol, mr);
             });
         }
         return;
@@ -311,7 +369,7 @@ void detcoef(const Value &c,
     if (levels.numel() == 1u) {
         const keel::i32 lev = argcheck::expectedPositiveInteger(
             argcheck::expectedReal(levels, 3, "level", "detcoef"), 3, "level", "detcoef");
-        if (!outs.empty()) outs[0] = detcoefSingle(c, l, lev, mr);
+        if (!outs.empty()) outs[0] = detcoefSingle(c, l, lev, isCol, mr);
         return;
     }
 
@@ -324,12 +382,12 @@ void detcoef(const Value &c,
     if (outs.size() >= 2u) {
         Value::fillOutputs(outs, lv.size(), [&](keel::usize idx) {
             const keel::i32 lev = argcheck::expectedPositiveInteger(lv[idx], 3, "level", "detcoef");
-            return detcoefSingle(c, l, lev, mr);
+            return detcoefSingle(c, l, lev, isCol, mr);
         });
     } else if (!outs.empty()) {
         outs[0] = Value::cellFromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
             const keel::i32 lev = argcheck::expectedPositiveInteger(lv[col], 3, "level", "detcoef");
-            return detcoefSingle(c, l, lev, mr);
+            return detcoefSingle(c, l, lev, isCol, mr);
         });
     }
 }
@@ -356,38 +414,63 @@ void wenergy(const Value &c,
 
 Value upcoef(const Value &type,
              const Value &x,
-             const Value &wname,
-             const Value &nVal,
-             const Value &lenVal,
+             const Value &wnameOrLo,
+             const Value &arg4,
+             const Value &arg5,
+             const Value &arg6,
              keel::Allocator *mr)
 {
-    const keel::String o = internal::lowerCopy(type.toString());
+    const keel::String o = internal::lowerCopy(internal::argString(type, "upcoef: type must be 'a' or 'd'"));
     if (o != "a" && o != "d") {
         throw Error("upcoef: type must be 'a' or 'd'", 0, 0, "upcoef", "", "numkit:upcoef:type");
     }
+    const bool hasName = wnameOrLo.isText();
+    if (hasName && !arg6.isUnset()) argcheck::checkNargin(6u, 3u, 5u, "upcoef");
+    if (!hasName && (arg4.isUnset() || arg4.isText())) {
+        throw Error("upcoef: custom-filter form requires (O, X, Lo_R, Hi_R)",
+                    0, 0, "upcoef", "", "numkit:upcoef:nargin");
+    }
+    const Value &nVal = hasName ? arg4 : arg5;
+    const Value &lenVal = hasName ? arg5 : arg6;
+    const keel::i32 nPos = hasName ? 4 : 5;
     const keel::i32 n = nVal.isUnset()
         ? 1
-        : argcheck::expectedInteger(argcheck::expectedReal(nVal, 4, "n", "upcoef"), 4, "n", "upcoef");
+        : argcheck::expectedInteger(argcheck::expectedReal(nVal, nPos, "n", "upcoef"), nPos, "n", "upcoef");
     if (!nVal.isUnset()) {
-        argcheck::expectedNonNegative(keel::f64(n), 4, "n", "upcoef");
+        argcheck::expectedNonNegative(keel::f64(n), nPos, "n", "upcoef");
     }
     keel::i64 len = -1;
     if (!lenVal.isUnset() && !lenVal.isEmpty()) {
-        const keel::f64 ld = argcheck::expectedReal(lenVal, 5, "L", "upcoef");
+        const keel::i32 lPos = nPos + 1;
+        const keel::f64 ld = argcheck::expectedReal(lenVal, lPos, "L", "upcoef");
         if (!keel::is_finite(ld) || !keel::is_integer(ld) || ld < 0.0 || ld > 9007199254740992.0) {
-            throw Error("upcoef: input 5 (L) must be a finite non-negative integer",
+            throw Error("upcoef: L must be a finite non-negative integer",
                         0, 0, "upcoef", "", "numkit:upcoef:LOutOfRange");
         }
         len = keel::as<keel::i64>(ld);
     }
-    if (x.numel() == 0u) return Value::matrix(1u, 0u, ValueType::DOUBLE, mr);
-    const auto fb = internal::lookupFilterBank(wname.toString(), mr);
+    const bool isCol = internal::isColVec(x);
+    if (x.numel() == 0u) return Value::matrix(isCol ? 0u : 1u, isCol ? 1u : 0u, ValueType::DOUBLE, mr);
+
+    keel::Array<keel::f64> loStorage(mr);
+    keel::Array<keel::f64> hiStorage(mr);
+    if (hasName) {
+        auto fb = internal::lookupFilterBank(wnameOrLo.toString(), mr);
+        loStorage = keel::move(fb.lo_r);
+        hiStorage = keel::move(fb.hi_r);
+    } else {
+        loStorage = internal::readRealFilterVec(wnameOrLo, "upcoef", "numkit:upcoef:filt",
+                                                "upcoef: Lo_R and Hi_R must be real numeric");
+        hiStorage = internal::readRealFilterVec(arg4, "upcoef", "numkit:upcoef:filt",
+                                                "upcoef: Lo_R and Hi_R must be real numeric");
+    }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto yRes = stem::wavelet::upcoef(x.viewDouble(scratch), fb, o == "d", n, len, mr);
+    auto yRes = stem::wavelet::upcoef(x.viewDouble(scratch), loStorage.as_ref(), hiStorage.as_ref(),
+                                      o == "d", n, len, mr);
     if (!yRes.is_ok()) {
         throw Error("upcoef: failed to upsample coefficients", 0, 0, "upcoef", "", "numkit:upcoef:failed");
     }
-    return internal::rowFromReal(yRes->as_ref(), ValueType::DOUBLE, mr);
+    return internal::vecFromReal(yRes->as_ref(), isCol, ValueType::DOUBLE, mr);
 }
 
 Value wrcoef(const Value &type,
@@ -459,6 +542,7 @@ Value wrcoef(const Value &type,
         }
     }
 
+    const bool isCol = internal::isColVec(c);
     const bool isDetail = (tl == "d");
     const keel::i32 kLevel = (isDetail && n >= 1) ? (n - 1) : n;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -466,7 +550,7 @@ Value wrcoef(const Value &type,
     if (!recRes.is_ok()) {
         throw Error("wrcoef: failed to reconstruct branch", 0, 0, "wrcoef", "", "numkit:wrcoef:cl");
     }
-    return internal::rowFromReal(recRes->as_ref(), ValueType::DOUBLE, mr);
+    return internal::vecFromReal(recRes->as_ref(), isCol, ValueType::DOUBLE, mr);
 }
 
 } // namespace numkit::wavelet

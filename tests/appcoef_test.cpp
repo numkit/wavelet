@@ -69,10 +69,10 @@ TEST_F(AppcoefTest, ModeSymAccepted)
     EXPECT_NEAR(evalScalar("A(1)"), 3.8832803055, 1e-9);
 }
 
-TEST_F(AppcoefTest, ModePerRejected)
+TEST_F(AppcoefTest, ModePerAcceptedAndInvalidRejected)
 {
-    bool threw = false;
-    try { eval("appcoef(c, l, 'db2', 'mode', 'per');"); }
-    catch (const std::exception &) { threw = true; }
-    EXPECT_TRUE(threw);
+    eval("[cp, lp] = wavedec((1:16)', 3, 'db2');");
+    eval("Ap = appcoef(cp, lp, 'db2', 'mode', 'per');");
+    EXPECT_EQ(eval("Ap").numel(), 4u);
+    EXPECT_THROW(eval("appcoef(c, l, 'db2', 'mode', '__bad__');"), std::exception);
 }

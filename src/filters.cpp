@@ -1,6 +1,7 @@
 // Filter banks & wavelet family scaling helpers.
 
 #include "wavelet_internal.hpp"
+#include <keel/core.h>
 
 namespace numkit::wavelet {
 
@@ -72,11 +73,17 @@ void wfilters(const Value &wname,
         : (kind == "r") ? fb.hi_r.as_ref()
         : (kind == "l") ? fb.lo_r.as_ref()
                         : fb.hi_r.as_ref();
+    if (outs.size() > 2u) {
+        argcheck::checkNargout(outs.size(), 2u, "wfilters");
+    }
     const Value pair[2] = {
         internal::rowFromReal(first, ValueType::DOUBLE, mr),
         internal::rowFromReal(second, ValueType::DOUBLE, mr),
     };
-    if (!outs.empty()) {
+    if (outs.size() == 2u) {
+        outs[0] = pair[0];
+        outs[1] = pair[1];
+    } else if (!outs.empty()) {
         outs[0] = Value::vertcat(pair, 2u, mr);
     }
 }
@@ -89,6 +96,7 @@ void orthfilt(const Value &w,
         throw Error("orthfilt: scaling filter must be non-empty",
                     0, 0, "orthfilt", "", "numkit:orthfilt:empty");
     }
+    const bool isCol = internal::isColVec(w);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     auto fbRes = stem::wavelet::orthfilt(w.viewDouble(scratch), mr);
     if (!fbRes.is_ok()) {
@@ -97,10 +105,10 @@ void orthfilt(const Value &w,
     }
     const stem::wavelet::FilterBank &fb = *fbRes;
     const Value quad[4] = {
-        internal::rowFromReal(fb.lo_d.as_ref(), ValueType::DOUBLE, mr),
-        internal::rowFromReal(fb.hi_d.as_ref(), ValueType::DOUBLE, mr),
-        internal::rowFromReal(fb.lo_r.as_ref(), ValueType::DOUBLE, mr),
-        internal::rowFromReal(fb.hi_r.as_ref(), ValueType::DOUBLE, mr),
+        internal::vecFromReal(fb.lo_d.as_ref(), isCol, ValueType::DOUBLE, mr),
+        internal::vecFromReal(fb.hi_d.as_ref(), isCol, ValueType::DOUBLE, mr),
+        internal::vecFromReal(fb.lo_r.as_ref(), isCol, ValueType::DOUBLE, mr),
+        internal::vecFromReal(fb.hi_r.as_ref(), isCol, ValueType::DOUBLE, mr),
     };
     Value::fillOutputs(outs, 4u, [&](keel::usize idx) { return quad[idx]; });
 }
@@ -120,8 +128,8 @@ Value qmf(const Value &x, const Value &p, keel::Allocator *mr)
     Value y = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
     if (n == 0u) return y;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    (void)stem::wavelet::qmf(x.viewDouble(scratch), parity,
-                             keel::MutArrayRef<keel::f64>(y.doubleDataMut(), n));
+    keel::discard(stem::wavelet::qmf(x.viewDouble(scratch), parity,
+                             keel::MutArrayRef<keel::f64>(y.doubleDataMut(), n)));
     return y;
 }
 

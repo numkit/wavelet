@@ -146,7 +146,8 @@ TEST(WaveletCppApiTest, DenoisePacketsSwtModwtAndShapes)
     const Value db1 = Value::fromString("db1");
 
     EXPECT_NEAR(wv::wthresh(makeRow({3.0, -1.0}), Value::fromString("s"), Value::scalar(2.0)).doubleData()[0], 1.0, 1e-12);
-    EXPECT_NEAR(wv::wentropy(makeRow({1.0, 2.0, 3.0, 4.0}), Value::fromString("shannon")).toScalar(), -69.681618, 1e-4);
+    const Value shanOpt[1] = {Value::fromString("shannon")};
+    EXPECT_NEAR(wv::wentropy(makeRow({1.0, 2.0, 3.0, 4.0}), shanOpt).toScalar(), -69.681618, 1e-4);
     auto [thr, sorh, keepapp] = wv::ddencmp<3>(Value::fromString("den"), Value::fromString("wv"), x8);
     EXPECT_GT(thr.toScalar(), 0.0);
     EXPECT_EQ(sorh.toString(), "s");

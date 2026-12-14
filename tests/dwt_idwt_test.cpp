@@ -46,12 +46,14 @@ TEST_F(DwtIdwtTest, ModeSymAccepted)
     EXPECT_NEAR(evalScalar("cA(1)"), 1.7677669530, 1e-9);
 }
 
-TEST_F(DwtIdwtTest, ModePerRejected)
+TEST_F(DwtIdwtTest, ModePerAcceptedAndInvalidRejected)
 {
-    bool threw = false;
-    try { eval("dwt((1:8)', 'db2', 'mode', 'per');"); }
-    catch (const std::exception &) { threw = true; }
-    EXPECT_TRUE(threw);
+    eval("[cAp, cDp] = dwt((1:8)', 'db2', 'mode', 'per');");
+    EXPECT_EQ(eval("cAp").numel(), 4u);
+    EXPECT_EQ(eval("cDp").numel(), 4u);
+    eval("xp = idwt(cAp, cDp, 'db2', 8, 'mode', 'per');");
+    EXPECT_LT(evalScalar("max(abs(xp(:) - (1:8)'))"), 1e-10);
+    EXPECT_THROW(eval("dwt((1:8)', 'db2', 'mode', '__bad__');"), std::exception);
 }
 
 // idwt round-trip preserved at ~1e-12.

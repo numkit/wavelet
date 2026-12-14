@@ -126,21 +126,51 @@ inline keel::Array<keel::f64> readRealFilterVec(const Value &v,
     return v.toDoubleArray();
 }
 
-inline void validateSymModeOpts(keel::StringRef fn,
-                                keel::ArrayRef<Value> opts,
-                                keel::usize firstArgPos)
+inline stem::wavelet::ExtendMode parseModeOpt(keel::StringRef fn,
+                                              keel::ArrayRef<Value> opts,
+                                              keel::usize firstArgPos)
 {
-    if (opts.empty()) return;
+    stem::wavelet::ExtendMode mode = stem::wavelet::ExtendMode::Sym;
+    if (opts.empty()) return mode;
     argcheck::ArgParser parser(opts, fn, firstArgPos);
     parser.forEachRawNvPair([&](keel::StringRef keyRaw, const Value &val) {
-        if (keyRaw.equals_ignore_ascii_case("mode")) {
-            const keel::StringRef m = val.asStringRef();
-            if (!m.is_one_of_ignore_ascii_case({"sym", "symh"})) {
-                throw Error(keel::format("{}: only 'mode'='sym' is implemented (got '{}')", fn, m),
-                            0, 0, fn, "", "numkit:wavelet:mode_nyi");
-            }
+        if (!keyRaw.equals_ignore_ascii_case("mode")) {
+            throw Error(keel::format("{}: unknown option '{}'", fn, keyRaw),
+                        0, 0, fn, "", keel::format("numkit:{}:unknownOpt", fn));
+        }
+        if (!val.isText()) {
+            throw Error(keel::format("{}: extension mode must be a string", fn),
+                        0, 0, fn, "", "numkit:wavelet:mode");
+        }
+        const keel::StringRef m = val.asStringRef();
+        if (m.is_one_of_ignore_ascii_case({"sym", "symh"}))       mode = stem::wavelet::ExtendMode::Sym;
+        else if (m.equals_ignore_ascii_case("symw"))               mode = stem::wavelet::ExtendMode::SymW;
+        else if (m.is_one_of_ignore_ascii_case({"asym", "asymh"})) mode = stem::wavelet::ExtendMode::Asym;
+        else if (m.equals_ignore_ascii_case("asymw"))              mode = stem::wavelet::ExtendMode::AsymW;
+        else if (m.equals_ignore_ascii_case("sp0"))                mode = stem::wavelet::ExtendMode::Sp0;
+        else if (m.is_one_of_ignore_ascii_case({"sp1", "spd"}))    mode = stem::wavelet::ExtendMode::Sp1;
+        else if (m.equals_ignore_ascii_case("zpd"))                mode = stem::wavelet::ExtendMode::Zpd;
+        else if (m.equals_ignore_ascii_case("ppd"))                mode = stem::wavelet::ExtendMode::Ppd;
+        else if (m.equals_ignore_ascii_case("per"))                mode = stem::wavelet::ExtendMode::Per;
+        else {
+            throw Error(keel::format("{}: unknown extension mode '{}'", fn, m),
+                        0, 0, fn, "", "numkit:wavelet:mode");
         }
     });
+    return mode;
+}
+
+inline bool isColVec(const Value &x) noexcept
+{
+    return x.dims().rows() > 1u && x.dims().cols() == 1u;
+}
+
+inline Value vecFromReal(keel::ArrayRef<keel::f64> v,
+                         bool asCol,
+                         ValueType target,
+                         keel::Allocator *mr)
+{
+    return Value::fromBuffer(asCol ? Dims(v.size(), 1u) : Dims(1u, v.size()), v, target, mr);
 }
 
 inline Value rowFromReal(keel::ArrayRef<keel::f64> v,

@@ -1,6 +1,7 @@
 // Haar lifting (haart/ihaart), dyadic resampling (dyaddown/dyadup), and wmaxlev.
 
 #include "wavelet_internal.hpp"
+#include <keel/core.h>
 
 namespace numkit::wavelet {
 
@@ -70,30 +71,39 @@ void haart(const Value &x,
            keel::Allocator *mr)
 {
     keel::i32 level = 0;
-    if (!levelVal.isUnset() && !levelVal.isEmpty()) {
-        const keel::f64 lvld = levelVal.toScalar();
-        if (!(lvld > 0.0)) {
-            throw Error("haart: expected LEVEL to be positive", 0, 0, "haart", "", "numkit:haart:level");
-        }
-        if (lvld != keel::floor(lvld)) {
-            throw Error("haart: expected LEVEL to be an integer", 0, 0, "haart", "", "numkit:haart:level");
-        }
-        level = keel::as<keel::i32>(lvld);
-    }
-
     bool integerMode = false;
-    if (!flagVal.isUnset()) {
-        if (!flagVal.isText()) {
+    auto parseIntFlag = [&](const Value &fv) {
+        if (!fv.isText()) {
             throw Error("haart: integerflag must be 'noninteger' or 'integer'",
                         0, 0, "haart", "", "numkit:haart:flag");
         }
-        const keel::String flag = internal::lowerCopy(flagVal.toString());
+        const keel::String flag = internal::lowerCopy(fv.toString());
         if (flag == "integer")         integerMode = true;
         else if (flag == "noninteger") integerMode = false;
         else {
             throw Error(keel::format("haart: integerflag must be 'noninteger' or 'integer' (got '{}')", flag),
                         0, 0, "haart", "", "numkit:haart:flag");
         }
+    };
+    if (!levelVal.isUnset() && !levelVal.isEmpty()) {
+        if (levelVal.isText()) {
+            parseIntFlag(levelVal);
+            if (!flagVal.isUnset()) {
+                throw Error("haart: too many flags specified", 0, 0, "haart", "", "numkit:haart:nargin");
+            }
+        } else {
+            const keel::f64 lvld = levelVal.toScalar();
+            if (!(lvld > 0.0)) {
+                throw Error("haart: expected LEVEL to be positive", 0, 0, "haart", "", "numkit:haart:level");
+            }
+            if (lvld != keel::floor(lvld)) {
+                throw Error("haart: expected LEVEL to be an integer", 0, 0, "haart", "", "numkit:haart:level");
+            }
+            level = keel::as<keel::i32>(lvld);
+        }
+    }
+    if (!flagVal.isUnset()) {
+        parseIntFlag(flagVal);
     }
 
     if (x.numel() == 0u) {
@@ -132,10 +142,10 @@ void haart(const Value &x,
                 return Value::fromBuffer(Dims(hp->detail_rows[0], hp->cols),
                                          hp->details[0].as_ref(), ValueType::COMPLEX, mr);
             }
-            return Value::cellFromGrid(keel::as<keel::usize>(lev), 1u, mr,
-                                       [&](keel::usize r, keel::usize) {
-                return Value::fromBuffer(Dims(hp->detail_rows[r], hp->cols),
-                                         hp->details[r].as_ref(), ValueType::COMPLEX, mr);
+            return Value::cellFromGrid(1u, keel::as<keel::usize>(lev), mr,
+                                       [&](keel::usize, keel::usize c) {
+                return Value::fromBuffer(Dims(hp->detail_rows[c], hp->cols),
+                                         hp->details[c].as_ref(), ValueType::COMPLEX, mr);
             });
         });
         return;
@@ -152,10 +162,10 @@ void haart(const Value &x,
             return internal::matFromReal(hp->details[0].as_ref(),
                                          hp->detail_rows[0], hp->cols, ValueType::DOUBLE, mr);
         }
-        return Value::cellFromGrid(keel::as<keel::usize>(lev), 1u, mr,
-                                   [&](keel::usize r, keel::usize) {
-            return internal::matFromReal(hp->details[r].as_ref(),
-                                         hp->detail_rows[r], hp->cols, ValueType::DOUBLE, mr);
+        return Value::cellFromGrid(1u, keel::as<keel::usize>(lev), mr,
+                                   [&](keel::usize, keel::usize c) {
+            return internal::matFromReal(hp->details[c].as_ref(),
+                                         hp->detail_rows[c], hp->cols, ValueType::DOUBLE, mr);
         });
     });
 }
@@ -248,7 +258,7 @@ Value dyaddown(const Value &x, const Value &opt1, const Value &opt2, keel::Alloc
         internal::outVecShape(cols == 1u && rows > 1u, outN, outR, outC);
         Value y = Value::matrix(outR, outC, ValueType::DOUBLE, mr);
         if (outN == 0u) return y;
-        (void)stem::wavelet::dyaddown_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outN));
+        keel::discard(stem::wavelet::dyaddown_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outN)));
         return y;
     }
 
@@ -258,9 +268,9 @@ Value dyaddown(const Value &x, const Value &opt1, const Value &opt2, keel::Alloc
     const keel::usize resC = (type == 'r') ? cols : outCSub;
     Value y = Value::matrix(resR, resC, ValueType::DOUBLE, mr);
     if (resR == 0u || resC == 0u) return y;
-    (void)stem::wavelet::dyaddown_2d(
+    keel::discard(stem::wavelet::dyaddown_2d(
         keel::MatRef<keel::f64>(xv, rows, cols), odd != 0, mapDyadAxis(type),
-        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), resR * resC), resR, resC));
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), resR * resC), resR, resC)));
     return y;
 }
 
@@ -286,7 +296,7 @@ Value dyadup(const Value &x, const Value &opt1, const Value &opt2, keel::Allocat
         internal::outVecShape(cols == 1u && rows > 1u, outN, outR, outC);
         Value y = Value::matrix(outR, outC, ValueType::DOUBLE, mr);
         if (outN == 0u) return y;
-        (void)stem::wavelet::dyadup_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outN));
+        keel::discard(stem::wavelet::dyadup_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outN)));
         return y;
     }
 
@@ -296,9 +306,9 @@ Value dyadup(const Value &x, const Value &opt1, const Value &opt2, keel::Allocat
     const keel::usize resC = (type == 'r') ? cols : outCUp;
     Value y = Value::matrix(resR, resC, ValueType::DOUBLE, mr);
     if (resR == 0u || resC == 0u) return y;
-    (void)stem::wavelet::dyadup_2d(
+    keel::discard(stem::wavelet::dyadup_2d(
         keel::MatRef<keel::f64>(xv, rows, cols), odd != 0, mapDyadAxis(type),
-        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), resR * resC), resR, resC));
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), resR * resC), resR, resC)));
     return y;
 }
 

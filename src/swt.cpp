@@ -201,40 +201,80 @@ Value iswt(const Value &in1,
     return internal::rowFromReal(res->as_ref(), in1.type(), mr);
 }
 
-Value modwt(const Value &x, const Value &opt1, const Value &opt2, keel::Allocator *mr)
+Value modwt(const Value &x,
+            const Value &opt1,
+            const Value &opt2,
+            const Value &opt3,
+            keel::Allocator *mr)
 {
     const keel::usize lenX = x.numel();
-    keel::i32 lev = (lenX >= 2u)
+    const keel::i32 maxLev = (lenX >= 2u)
         ? keel::as<keel::i32>(keel::floor(keel::log2(keel::as<keel::f64>(lenX))))
         : 1;
+    keel::i32 lev = maxLev;
     keel::String wname("sym4");
+    bool reflection = false;
+
+    auto isBoundaryStr = [](const Value &v, bool &isRef) {
+        if (!v.isText()) return false;
+        const keel::String b = internal::lowerCopy(v.toString());
+        if (b == "reflection") { isRef = true; return true; }
+        if (b == "periodic")   { isRef = false; return true; }
+        return false;
+    };
 
     if (!opt1.isUnset()) {
-        if (opt1.isText()) {
+        if (isBoundaryStr(opt1, reflection) && opt2.isUnset() && opt3.isUnset()) {
+            // (x, boundary)
+        } else if (opt1.isText()) {
             wname = opt1.toString();
             if (!opt2.isUnset()) {
-                lev = argcheck::expectedPositiveInteger(
-                    argcheck::expectedReal(opt2, 3, "level", "modwt"), 3, "level", "modwt");
+                if (isBoundaryStr(opt2, reflection)) {
+                    // (x, wname, boundary)
+                } else {
+                    lev = argcheck::expectedPositiveInteger(
+                        argcheck::expectedReal(opt2, 3, "level", "modwt"), 3, "level", "modwt");
+                }
             }
         } else {
             lev = argcheck::expectedPositiveInteger(
                 argcheck::expectedReal(opt1, 2, "level", "modwt"), 2, "level", "modwt");
-            if (!opt2.isUnset() && (opt2.isText())) {
-                wname = opt2.toString();
+            if (!opt2.isUnset() && opt2.isText()) {
+                if (!isBoundaryStr(opt2, reflection)) {
+                    wname = opt2.toString();
+                }
             }
         }
     }
-    if (lev < 1) throw Error("modwt: level must be >= 1", 0, 0, "modwt", "", "numkit:modwt:level");
+    if (!opt3.isUnset()) {
+        if (!isBoundaryStr(opt3, reflection)) {
+            throw Error("modwt: boundary must be 'periodic' or 'reflection'",
+                        0, 0, "modwt", "", "numkit:modwt:boundary");
+        }
+    }
+    if (lev < 1 || (lenX >= 2u && lev > maxLev)) {
+        throw Error("modwt: level out of range [1, floor(log2(N))]", 0, 0, "modwt", "", "numkit:modwt:level");
+    }
     if (lenX == 0u) return Value::matrix(keel::as<keel::usize>(lev + 1), 0u, ValueType::DOUBLE, mr);
 
     const auto fb = internal::lookupFilterBank(wname, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto wRes = stem::wavelet::modwt(x.viewDouble(scratch), lev, fb, mr);
+    keel::Array<keel::f64> extBuf(scratch.allocator());
+    keel::ArrayRef<keel::f64> sig = x.viewDouble(scratch);
+    if (reflection) {
+        auto extRes = stem::wavelet::wextend_1d(
+            sig, keel::as<keel::i64>(lenX), stem::wavelet::ExtendSide::Right,
+            stem::wavelet::ExtendMode::Sym, scratch.allocator());
+        if (!extRes.is_ok()) throw Error("modwt: extension failed", 0, 0, "modwt", "", "numkit:modwt:failed");
+        extBuf = keel::move(*extRes);
+        sig = extBuf.as_ref();
+    }
+    auto wRes = stem::wavelet::modwt(sig, lev, fb, mr);
     if (!wRes.is_ok()) throw Error("modwt: failed to compute MODWT", 0, 0, "modwt", "", "numkit:modwt:failed");
     return internal::matFromReal(wRes->w.as_ref(), wRes->levels + 1u, wRes->length, ValueType::DOUBLE, mr);
 }
 
-Value imodwt(const Value &w, const Value &wnameVal, keel::Allocator *mr)
+Value imodwt(const Value &w, const Value &wnameVal, const Value &boundaryVal, keel::Allocator *mr)
 {
     internal::requireWaveClass(w, "imodwt", "W", 1, internal::WvClasses::FloatOnly, true);
     const keel::usize h = w.dims().rows();
@@ -243,13 +283,42 @@ Value imodwt(const Value &w, const Value &wnameVal, keel::Allocator *mr)
         throw Error(keel::format("imodwt: W must be at least 2-by-2 (got a {} array).", w.shapeString()),
                     0, 0, "imodwt", "", "numkit:imodwt:size");
     }
-    const auto fb = internal::lookupFilterBank(internal::argString(wnameVal), mr);
+    keel::String wname("sym4");
+    bool reflection = false;
+    auto parseBnd = [&](const Value &bv) {
+        const keel::String b = internal::lowerCopy(internal::argString(bv));
+        if (b == "reflection") reflection = true;
+        else if (b == "periodic") reflection = false;
+        else {
+            throw Error("imodwt: boundary must be 'periodic' or 'reflection'",
+                        0, 0, "imodwt", "", "numkit:imodwt:boundary");
+        }
+    };
+    if (!wnameVal.isUnset()) {
+        const keel::String wStr = internal::argString(wnameVal);
+        const keel::String low = internal::lowerCopy(wStr);
+        if (boundaryVal.isUnset() && (low == "periodic" || low == "reflection")) {
+            reflection = (low == "reflection");
+        } else {
+            wname = keel::String(wStr.as_ref());
+        }
+    }
+    if (!boundaryVal.isUnset()) {
+        parseBnd(boundaryVal);
+    }
+    if (reflection && (n % 2u) != 0u) {
+        throw Error("imodwt: 'reflection' boundary requires an even number of columns in W",
+                    0, 0, "imodwt", "", "numkit:imodwt:size");
+    }
+
+    const auto fb = internal::lookupFilterBank(wname, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
+    const keel::usize outLen = reflection ? (n / 2u) : n;
 
     if (!w.isComplex()) {
         auto aRes = stem::wavelet::imodwt(w.viewMatDouble(scratch), fb, scratch.allocator());
         if (!aRes.is_ok()) throw Error("imodwt: failed to reconstruct MODWT", 0, 0, "imodwt", "", "numkit:imodwt:size");
-        return internal::rowFromReal(aRes->as_ref(), w.type(), mr);
+        return internal::rowFromReal(keel::ArrayRef<keel::f64>(aRes->data(), outLen), w.type(), mr);
     }
 
     const keel::usize total = h * n;
@@ -263,8 +332,8 @@ Value imodwt(const Value &w, const Value &wnameVal, keel::Allocator *mr)
     if (!rRes.is_ok() || !iRes.is_ok()) {
         throw Error("imodwt: failed to reconstruct MODWT", 0, 0, "imodwt", "", "numkit:imodwt:size");
     }
-    Value y = Value::complexMatrix(1u, n, mr);
-    keel::vmath::pack_complex(rRes->data(), iRes->data(), y.complexDataMut(), n);
+    Value y = Value::complexMatrix(1u, outLen, mr);
+    keel::vmath::pack_complex(rRes->data(), iRes->data(), y.complexDataMut(), outLen);
     return numkit::narrowDoubleToSingleIf(y, w.type() == ValueType::COMPLEX_SINGLE, mr);
 }
 
