@@ -4,6 +4,7 @@
 #include <keel/core.h>
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::wavelet {
 
@@ -144,7 +145,7 @@ void haart(const Value &x,
                 return fromBuffer(Dims(hp->detail_rows[0], hp->cols),
                                          hp->details[0].as_ref(), ValueType::COMPLEX, mr);
             }
-            return cellFromGrid(1u, keel::as<keel::usize>(lev), mr,
+            return cells::fromGrid(1u, keel::as<keel::usize>(lev), mr,
                                        [&](keel::usize, keel::usize c) {
                 return fromBuffer(Dims(hp->detail_rows[c], hp->cols),
                                          hp->details[c].as_ref(), ValueType::COMPLEX, mr);
@@ -164,7 +165,7 @@ void haart(const Value &x,
             return internal::matFromReal(hp->details[0].as_ref(),
                                          hp->detail_rows[0], hp->cols, ValueType::DOUBLE, mr);
         }
-        return cellFromGrid(1u, keel::as<keel::usize>(lev), mr,
+        return cells::fromGrid(1u, keel::as<keel::usize>(lev), mr,
                                    [&](keel::usize, keel::usize c) {
             return internal::matFromReal(hp->details[c].as_ref(),
                                          hp->detail_rows[c], hp->cols, ValueType::DOUBLE, mr);
@@ -221,7 +222,7 @@ Value ihaart(const Value &a,
         detRefs[idx] = elem.viewMatDouble(scratch);
     };
 
-    if (isCell) forEachCell(d, validateDetail);
+    if (isCell) cells::forEach(d, validateDetail);
     else        validateDetail(0u, d);
 
     if (a.isComplex()) {

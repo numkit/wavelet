@@ -3,6 +3,7 @@
 #include "wavelet_internal.hpp"
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::wavelet {
 
@@ -344,7 +345,7 @@ void detcoef(const Value &c,
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const auto lv = levels.viewDouble(scratch);
         if (!outs.empty()) {
-            outs[0] = cellFromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
+            outs[0] = cells::fromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
                 const keel::i32 lev = argcheck::expectedPositiveInteger(lv[col], 3, "level", "detcoef");
                 return detcoefSingle(c, l, lev, isCol, mr);
             });
@@ -361,7 +362,7 @@ void detcoef(const Value &c,
         const keel::i64 maxLev = keel::as<keel::i64>(l.numel()) - 2;
         const keel::usize nCols = keel::as<keel::usize>(keel::max<keel::i64>(0, maxLev));
         if (!outs.empty()) {
-            outs[0] = cellFromGrid(1u, nCols, mr, [&](keel::usize, keel::usize col) {
+            outs[0] = cells::fromGrid(1u, nCols, mr, [&](keel::usize, keel::usize col) {
                 return detcoefSingle(c, l, keel::as<keel::i32>(col + 1u), isCol, mr);
             });
         }
@@ -387,7 +388,7 @@ void detcoef(const Value &c,
             return detcoefSingle(c, l, lev, isCol, mr);
         });
     } else if (!outs.empty()) {
-        outs[0] = cellFromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
+        outs[0] = cells::fromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
             const keel::i32 lev = argcheck::expectedPositiveInteger(lv[col], 3, "level", "detcoef");
             return detcoefSingle(c, l, lev, isCol, mr);
         });

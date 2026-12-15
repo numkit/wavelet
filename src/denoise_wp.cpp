@@ -4,6 +4,7 @@
 #include <keel/core.h>
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/cell_ops.hpp>
 
 namespace numkit::wavelet {
 
@@ -82,7 +83,7 @@ Value wpTreeToValue(const stem::wavelet::WpTree &wt,
                     keel::Allocator *mr)
 {
     const keel::usize totalNodes = wt.nodes.size();
-    Value nodes = cellFromGrid(1u, totalNodes, mr, [&](keel::usize, keel::usize k) {
+    Value nodes = cells::fromGrid(1u, totalNodes, mr, [&](keel::usize, keel::usize k) {
         if (wt.has_node[k] == 0u) return Value();
         const Dims dims = isCol ? Dims(wt.nodes[k].size(), 1u) : Dims(1u, wt.nodes[k].size());
         return fromBuffer(dims, wt.nodes[k].as_ref(), ValueType::DOUBLE, mr);
@@ -117,7 +118,7 @@ stem::wavelet::WpTree valueToWpTree(const Value &treeVal, keel::Allocator *alloc
     wt.is_leaf = leafVal.toDoubleArray(alloc);
     wt.entropy = entVal.toDoubleArray(alloc);
 
-    forEachCell(nodesVal, [&](keel::usize idx, const Value &elem) {
+    cells::forEach(nodesVal, [&](keel::usize idx, const Value &elem) {
         if (!elem.isEmpty()) {
             wt.nodes[idx] = elem.toDoubleArray(alloc);
             wt.has_node[idx] = keel::as<keel::u8>(1u);
@@ -299,7 +300,7 @@ Value wnoisest(const Value &c, const Value &l, const Value &s, keel::Allocator *
         if (c.isCell()) {
             Value out = Value::matrix(1u, c.numel(), ValueType::DOUBLE, mr);
             keel::f64 *dst = out.doubleDataMut();
-            forEachCell(c, [&](keel::usize idx, const Value &elem) {
+            cells::forEach(c, [&](keel::usize idx, const Value &elem) {
                 auto sig = stem::wavelet::noise_sigma_mad(elem.viewDouble(scratch), scratch.allocator());
                 dst[idx] = sig.is_ok() ? *sig : 0.0;
             });
@@ -422,11 +423,11 @@ Value wpcoef(const Value &tree, const Value &nodeVal, keel::Allocator *mr)
     const Value node = nodeVal.isUnset() ? Value::scalar(0.0, mr) : nodeVal;
     const keel::usize idx = parseWpNode(node, "wpcoef");
     const Value &nodes = tree.field("nodes");
-    if (idx >= nodes.numel() || nodes.cellAt(idx).isEmpty()) {
+    if (idx >= nodes.numel() || cells::at(nodes, idx).isEmpty()) {
         throw Error(keel::format("wpcoef: node {} does not exist in tree", idx),
                     0, 0, "wpcoef", "", "numkit:wpcoef:nonexistentNode");
     }
-    return nodes.cellAt(idx);
+    return cells::at(nodes, idx);
 }
 
 Value wprec(const Value &tree, keel::Allocator *mr)
@@ -456,7 +457,7 @@ void wpsplt(const Value &tree,
     const Value &oldNodes = tree.field("nodes");
     const Value &oldLeaf = tree.field("isLeaf");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    if (idx >= oldNodes.numel() || oldNodes.cellAt(idx).isEmpty()) {
+    if (idx >= oldNodes.numel() || cells::at(oldNodes, idx).isEmpty()) {
         throw Error(keel::format("wpsplt: node {} does not exist in tree", idx),
                     0, 0, "wpsplt", "", "numkit:wpsplt:nonexistentNode");
     }
