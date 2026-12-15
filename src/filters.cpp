@@ -4,6 +4,7 @@
 #include <keel/core.h>
 #include <numkit/value/tensor_ops.hpp>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::wavelet {
 
@@ -100,7 +101,7 @@ void orthfilt(const Value &w,
     }
     const bool isCol = internal::isColVec(w);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto fbRes = stem::wavelet::orthfilt(w.viewDouble(scratch), mr);
+    auto fbRes = stem::wavelet::orthfilt(coerce::viewDouble(w, scratch), mr);
     if (!fbRes.is_ok()) {
         throw Error("orthfilt: scaling filter sum must be finite and non-zero",
                     0, 0, "orthfilt", "", "numkit:orthfilt:sum");
@@ -130,8 +131,8 @@ Value qmf(const Value &x, const Value &p, keel::Allocator *mr)
     Value y = Value::matrix(rows, cols, ValueType::DOUBLE, mr);
     if (n == 0u) return y;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    keel::discard(stem::wavelet::qmf(x.viewDouble(scratch), parity,
-                             keel::MutArrayRef<keel::f64>(y.doubleDataMut(), n)));
+    keel::discard(stem::wavelet::qmf(coerce::viewDouble(x, scratch), parity,
+                             keel::MutArrayRef<keel::f64>(y.dataMut<keel::f64>(), n)));
     return y;
 }
 

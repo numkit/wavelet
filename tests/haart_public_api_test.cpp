@@ -28,15 +28,15 @@ TEST(HaartPublicApi, Level1)
     Value x = hv(e, "[1 2 3 4 5 6 7 8]", "x");
     auto [a, d] = wavelet::haart<2>(x, Value::scalar(1.0)); // level 1, mr defaulted
     ASSERT_EQ(a.numel(), 4u);
-    EXPECT_NEAR(a.doubleData()[0], (1.0 + 2.0) / keel::sqrt(2.0), 1e-12);
+    EXPECT_NEAR(a.data<keel::f64>()[0], (1.0 + 2.0) / keel::sqrt(2.0), 1e-12);
     EXPECT_FALSE(d.isCell()); // level 1 -> plain matrix
     ASSERT_EQ(d.numel(), 4u);
-    EXPECT_NEAR(d.doubleData()[0], (2.0 - 1.0) / keel::sqrt(2.0), 1e-12);
+    EXPECT_NEAR(d.data<keel::f64>()[0], (2.0 - 1.0) / keel::sqrt(2.0), 1e-12);
     // round-trip: ihaart(a, d) recovers x
     Value xr = wavelet::ihaart(a, d, Value::scalar(0.0), Value::fromString("noninteger"), e.allocator());
     ASSERT_EQ(xr.numel(), 8u);
     for (keel::usize i = 0; i < 8; ++i)
-        EXPECT_NEAR(xr.doubleData()[i], x.doubleData()[i], 1e-12);
+        EXPECT_NEAR(xr.data<keel::f64>()[i], x.data<keel::f64>()[i], 1e-12);
 }
 
 TEST(HaartPublicApi, MultiLevelAndInteger)
@@ -52,12 +52,12 @@ TEST(HaartPublicApi, MultiLevelAndInteger)
     Value xr = wavelet::ihaart(ra, rd, Value::scalar(0.0), Value::fromString("noninteger"), e.allocator());
     ASSERT_EQ(xr.numel(), 8u);
     for (keel::usize i = 0; i < 8; ++i)
-        EXPECT_NEAR(xr.doubleData()[i], x.doubleData()[i], 1e-12);
+        EXPECT_NEAR(xr.data<keel::f64>()[i], x.data<keel::f64>()[i], 1e-12);
     // integer lifting round-trips exactly too
     auto [ria, rid] = wavelet::haart<2>(x, Value::Empty, Value::fromString("integer"), e.allocator());
     Value xri = wavelet::ihaart(ria, rid, Value::scalar(0.0), Value::fromString("integer"), e.allocator());
     for (keel::usize i = 0; i < 8; ++i)
-        EXPECT_NEAR(xri.doubleData()[i], x.doubleData()[i], 1e-9);
+        EXPECT_NEAR(xri.data<keel::f64>()[i], x.data<keel::f64>()[i], 1e-9);
     // errors: odd-length haart; negative haart level; out-of-range ihaart level
     EXPECT_ANY_THROW(wavelet::haart(hv(e, "[1 2 3]", "xo")));
     EXPECT_ANY_THROW(wavelet::haart(x, Value::scalar(-1.0)));

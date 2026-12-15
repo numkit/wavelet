@@ -27,20 +27,20 @@ TEST(WextendPublicApi, OneD)
     // 'sym' both, lf=2 -> [2 1 | 1 2 3 4 5 | 5 4]  (side "b", mr defaulted)
     Value ys = wavelet::wextend(t1, Value::fromString("sym"), x, wv(e, "2", "lf2"));
     ASSERT_EQ(ys.numel(), 9u);
-    EXPECT_DOUBLE_EQ(ys.doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(ys.doubleData()[1], 1.0);
-    EXPECT_DOUBLE_EQ(ys.doubleData()[2], 1.0); // original starts here
-    EXPECT_DOUBLE_EQ(ys.doubleData()[8], 4.0);
+    EXPECT_DOUBLE_EQ(ys.data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(ys.data<keel::f64>()[1], 1.0);
+    EXPECT_DOUBLE_EQ(ys.data<keel::f64>()[2], 1.0); // original starts here
+    EXPECT_DOUBLE_EQ(ys.data<keel::f64>()[8], 4.0);
     // 'zpd' -> [0 0 | 1 2 3 4 5 | 0 0]
     Value yz = wavelet::wextend(t1, Value::fromString("zpd"), x, wv(e, "2", "lf2"), Value::fromString("b"), e.allocator());
-    EXPECT_DOUBLE_EQ(yz.doubleData()[0], 0.0);
-    EXPECT_DOUBLE_EQ(yz.doubleData()[2], 1.0);
-    EXPECT_DOUBLE_EQ(yz.doubleData()[8], 0.0);
+    EXPECT_DOUBLE_EQ(yz.data<keel::f64>()[0], 0.0);
+    EXPECT_DOUBLE_EQ(yz.data<keel::f64>()[2], 1.0);
+    EXPECT_DOUBLE_EQ(yz.data<keel::f64>()[8], 0.0);
     // side 'l' -> left-pad only: [0 0 1 2 3 4 5] (numel 7)
     Value yl = wavelet::wextend(t1, Value::fromString("zpd"), x, wv(e, "2", "lf2"), Value::fromString("l"), e.allocator());
     ASSERT_EQ(yl.numel(), 7u);
-    EXPECT_DOUBLE_EQ(yl.doubleData()[0], 0.0);
-    EXPECT_DOUBLE_EQ(yl.doubleData()[6], 5.0);
+    EXPECT_DOUBLE_EQ(yl.data<keel::f64>()[0], 0.0);
+    EXPECT_DOUBLE_EQ(yl.data<keel::f64>()[6], 5.0);
     // bad mode / bad type throw
     EXPECT_ANY_THROW(wavelet::wextend(t1, Value::fromString("bogus"), x, wv(e, "2", "lf2")));
     EXPECT_ANY_THROW(wavelet::wextend(wv(e, "3", "t3"), Value::fromString("sym"), x, wv(e, "2", "lf2")));

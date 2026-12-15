@@ -6,6 +6,7 @@
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/cell_ops.hpp>
 #include <numkit/value/struct_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::wavelet {
 
@@ -46,7 +47,7 @@ keel::usize parseWpNode(const Value &node, const char *fn)
                     0, 0, fn, "", keel::format("numkit:{}:invalidNode", fn));
     }
     keel::ArenaTemp scratch = keel::get_scratch();
-    const auto nv = node.viewDouble(scratch);
+    const auto nv = coerce::viewDouble(node, scratch);
     if (nv.size() == 1u) {
         const keel::f64 v = nv[0];
         if (!keel::is_finite(v) || v < 0.0 || keel::floor(v) != v) {
@@ -116,12 +117,12 @@ stem::wavelet::WpTree valueToWpTree(const Value &treeVal, keel::Allocator *alloc
     wt.depth = keel::as<keel::i32>(structs::field(treeVal, "depth").toScalar());
     wt.nodes.resize(nNodes);
     wt.has_node.assign(nNodes, keel::as<keel::u8>(0u));
-    wt.is_leaf = leafVal.toDoubleArray(alloc);
-    wt.entropy = entVal.toDoubleArray(alloc);
+    wt.is_leaf = coerce::toDoubleArray(leafVal, alloc);
+    wt.entropy = coerce::toDoubleArray(entVal, alloc);
 
     cells::forEach(nodesVal, [&](keel::usize idx, const Value &elem) {
         if (!elem.isEmpty()) {
-            wt.nodes[idx] = elem.toDoubleArray(alloc);
+            wt.nodes[idx] = coerce::toDoubleArray(elem, alloc);
             wt.has_node[idx] = keel::as<keel::u8>(1u);
         }
     });
@@ -161,15 +162,15 @@ Value wthresh(const Value &x, const Value &sorhVal, const Value &t, keel::Alloca
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto tv = t.viewDouble(scratch);
+    const auto tv = coerce::viewDouble(t, scratch);
     if (cplx) {
         keel::Array<keel::c64> out(x.numel(), scratch.allocator());
-        keel::discard(stem::wavelet::threshold_complex(x.viewComplex(scratch), tv, hard, out.as_mut_ref()));
+        keel::discard(stem::wavelet::threshold_complex(coerce::viewComplex(x, scratch), tv, hard, out.as_mut_ref()));
         return numkit::narrowDoubleToSingleIf(
             fromBuffer(dims, out.as_ref(), ValueType::COMPLEX, mr), wantSingle, mr);
     }
     keel::Array<keel::f64> out(x.numel(), scratch.allocator());
-    keel::discard(stem::wavelet::threshold_real(x.viewDouble(scratch), tv, hard, out.as_mut_ref()));
+    keel::discard(stem::wavelet::threshold_real(coerce::viewDouble(x, scratch), tv, hard, out.as_mut_ref()));
     return fromBuffer(dims, out.as_ref(), wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 }
 
@@ -183,7 +184,7 @@ Value wentropy(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
             const keel::f64 param = (opts.size() == 2u) ? opts[1].toScalar() : 0.0;
             const stem::wavelet::EntropyKind kind = parseEntropyKind(opts[0].toString(), param);
             keel::ArenaTemp scratch = keel::get_scratch(mr);
-            return Value::scalar(stem::wavelet::entropy(x.viewDouble(scratch), kind, param), mr);
+            return Value::scalar(stem::wavelet::entropy(coerce::viewDouble(x, scratch), kind, param), mr);
         }
     }
 
@@ -229,7 +230,7 @@ Value wentropy(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
 
     const auto fb = internal::lookupFilterBank(wname, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::modwt_entropy(x.viewDouble(scratch), level, fb, kind,
+    auto res = stem::wavelet::modwt_entropy(coerce::viewDouble(x, scratch), level, fb, kind,
                                             exponent, scaled, reflection, mr);
     if (!res.is_ok()) {
         throw Error("wentropy: invalid input or parameter for MODWT entropy",
@@ -263,12 +264,12 @@ void ddencmp(const Value &optVal,
     const bool is2D = (x.dims().rows() > 1u && x.dims().cols() > 1u);
     if (is2D) {
         const auto fb = internal::lookupFilterBank("db1", mr);
-        auto mRes = stem::wavelet::ddencmp_2d_med_abs(x.viewMatDouble(scratch), fb, scratch.allocator());
+        auto mRes = stem::wavelet::ddencmp_2d_med_abs(coerce::viewMatDouble(x, scratch), fb, scratch.allocator());
         med = mRes.is_ok() ? *mRes : 0.0;
     } else {
         auto [cA, cD] = dwt<2u>(x, Value::fromString("db1", mr), {}, mr);
         keel::unused(cA);
-        auto mRes = stem::wavelet::median_abs(cD.viewDouble(scratch), scratch.allocator());
+        auto mRes = stem::wavelet::median_abs(coerce::viewDouble(cD, scratch), scratch.allocator());
         med = mRes.is_ok() ? *mRes : 0.0;
     }
 
@@ -300,14 +301,14 @@ Value wnoisest(const Value &c, const Value &l, const Value &s, keel::Allocator *
     if (l.isUnset()) {
         if (c.isCell()) {
             Value out = Value::matrix(1u, c.numel(), ValueType::DOUBLE, mr);
-            keel::f64 *dst = out.doubleDataMut();
+            keel::f64 *dst = out.dataMut<keel::f64>();
             cells::forEach(c, [&](keel::usize idx, const Value &elem) {
-                auto sig = stem::wavelet::noise_sigma_mad(elem.viewDouble(scratch), scratch.allocator());
+                auto sig = stem::wavelet::noise_sigma_mad(coerce::viewDouble(elem, scratch), scratch.allocator());
                 dst[idx] = sig.is_ok() ? *sig : 0.0;
             });
             return out;
         }
-        auto res = stem::wavelet::wnoisest_rows(c.viewMatDouble(scratch), mr);
+        auto res = stem::wavelet::wnoisest_rows(coerce::viewMatDouble(c, scratch), mr);
         if (!res.is_ok()) {
             throw Error("wnoisest: failed to estimate noise", 0, 0, "wnoisest", "", "numkit:wnoisest:failed");
         }
@@ -319,8 +320,8 @@ Value wnoisest(const Value &c, const Value &l, const Value &s, keel::Allocator *
     }
     const auto lv = internal::readBookkeeping1D(l, "detcoef", "numkit:detcoef:bounds", mr);
     auto res = s.isUnset()
-        ? stem::wavelet::wnoisest_levels(c.viewDouble(scratch), lv.as_ref(), mr)
-        : stem::wavelet::wnoisest_levels(c.viewDouble(scratch), lv.as_ref(), s.viewDouble(scratch), mr);
+        ? stem::wavelet::wnoisest_levels(coerce::viewDouble(c, scratch), lv.as_ref(), mr)
+        : stem::wavelet::wnoisest_levels(coerce::viewDouble(c, scratch), lv.as_ref(), coerce::viewDouble(s, scratch), mr);
     if (!res.is_ok()) {
         throw Error("wnoisest: level out of range [1, N]", 0, 0, "detcoef", "", "numkit:detcoef:level");
     }
@@ -380,14 +381,14 @@ Value wdenoise(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
     const auto fb = internal::lookupFilterBank(wname, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (x.dims().rows() > 1u && x.dims().cols() > 1u) {
-        auto res = stem::wavelet::denoise_wavelet_cols(x.viewMatDouble(scratch), fb, dOpts, mr);
+        auto res = stem::wavelet::denoise_wavelet_cols(coerce::viewMatDouble(x, scratch), fb, dOpts, mr);
         if (!res.is_ok()) throw Error("wdenoise: failed to denoise matrix", 0, 0, "wdenoise", "", "numkit:wdenoise:failed");
         return internal::matFromReal(res->data.as_ref(), res->rows, res->cols, ValueType::DOUBLE, mr);
     }
     if (x.numel() < 2u) {
-        return fromBuffer(x.dims(), x.viewDouble(scratch), ValueType::DOUBLE, mr);
+        return fromBuffer(x.dims(), coerce::viewDouble(x, scratch), ValueType::DOUBLE, mr);
     }
-    auto res = stem::wavelet::denoise_wavelet(x.viewDouble(scratch), fb, dOpts, mr);
+    auto res = stem::wavelet::denoise_wavelet(coerce::viewDouble(x, scratch), fb, dOpts, mr);
     if (!res.is_ok()) throw Error("wdenoise: failed to denoise signal", 0, 0, "wdenoise", "", "numkit:wdenoise:failed");
     return fromBuffer(x.dims(), res->as_ref(), ValueType::DOUBLE, mr);
 }
@@ -411,7 +412,7 @@ Value wpdec(const Value &x,
     const bool isCol = (x.dims().rows() > 1u && x.dims().cols() == 1u);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto wtRes = stem::wavelet::wpdec_tree(x.viewDouble(scratch), n, fb, entKind, entPar, scratch.allocator());
+    auto wtRes = stem::wavelet::wpdec_tree(coerce::viewDouble(x, scratch), n, fb, entKind, entPar, scratch.allocator());
     if (!wtRes.is_ok()) {
         throw Error("wpdec: failed to build wavelet packet tree", 0, 0, "wpdec", "", "numkit:wpdec:failed");
     }
@@ -462,7 +463,7 @@ void wpsplt(const Value &tree,
         throw Error(keel::format("wpsplt: node {} does not exist in tree", idx),
                     0, 0, "wpsplt", "", "numkit:wpsplt:nonexistentNode");
     }
-    if (oldLeaf.viewDouble(scratch)[idx] == 0.0) {
+    if (coerce::viewDouble(oldLeaf, scratch)[idx] == 0.0) {
         throw Error(keel::format("wpsplt: node {} is not a terminal leaf node", idx),
                     0, 0, "wpsplt", "", "numkit:wpsplt:notTerminalNode");
     }

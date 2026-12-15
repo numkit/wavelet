@@ -27,19 +27,19 @@ TEST(DyadPublicApi, Dyaddown)
     // defaults: odd = 0 (keep even-indexed), type = 'c', mr defaulted
     Value y = wavelet::dyaddown(x);
     ASSERT_EQ(y.numel(), 3u);
-    EXPECT_DOUBLE_EQ(y.doubleData()[0], 20.0);
-    EXPECT_DOUBLE_EQ(y.doubleData()[2], 60.0);
+    EXPECT_DOUBLE_EQ(y.data<keel::f64>()[0], 20.0);
+    EXPECT_DOUBLE_EQ(y.data<keel::f64>()[2], 60.0);
     // odd = 1 keeps odd-indexed -> [10 30 50 70]
     Value yo = wavelet::dyaddown(x, Value::scalar(1.0), Value::fromString("c"), e.allocator());
     ASSERT_EQ(yo.numel(), 4u);
-    EXPECT_DOUBLE_EQ(yo.doubleData()[0], 10.0);
-    EXPECT_DOUBLE_EQ(yo.doubleData()[3], 70.0);
+    EXPECT_DOUBLE_EQ(yo.data<keel::f64>()[0], 10.0);
+    EXPECT_DOUBLE_EQ(yo.data<keel::f64>()[3], 70.0);
     // matrix, type 'c' keeps even columns of [1 2 3 4; 5 6 7 8] -> cols 2,4
     Value m = dvar(e, "[1 2 3 4; 5 6 7 8]", "m");
     Value ym = wavelet::dyaddown(m, Value::scalar(0.0), Value::fromString("c"), e.allocator());
     EXPECT_EQ(ym.dims().rows(), 2u);
     EXPECT_EQ(ym.dims().cols(), 2u);
-    EXPECT_DOUBLE_EQ(ym.doubleData()[0], 2.0); // (1,1) = col 2, row 1
+    EXPECT_DOUBLE_EQ(ym.data<keel::f64>()[0], 2.0); // (1,1) = col 2, row 1
     // invalid type rejected on direct C++ call
     EXPECT_THROW(wavelet::dyaddown(m, Value::scalar(0.0), Value::fromString("z"), e.allocator()), numkit::Error);
     EXPECT_THROW(wavelet::dyadup(m, Value::scalar(1.0), Value::fromString("z"), e.allocator()), numkit::Error);
@@ -52,15 +52,15 @@ TEST(DyadPublicApi, Dyadup)
     // default odd = 1 -> [0 1 0 2 0 3 0]
     Value y = wavelet::dyadup(x);
     ASSERT_EQ(y.numel(), 7u);
-    EXPECT_DOUBLE_EQ(y.doubleData()[0], 0.0);
-    EXPECT_DOUBLE_EQ(y.doubleData()[1], 1.0);
-    EXPECT_DOUBLE_EQ(y.doubleData()[6], 0.0);
+    EXPECT_DOUBLE_EQ(y.data<keel::f64>()[0], 0.0);
+    EXPECT_DOUBLE_EQ(y.data<keel::f64>()[1], 1.0);
+    EXPECT_DOUBLE_EQ(y.data<keel::f64>()[6], 0.0);
     // odd = 0 -> [1 0 2 0 3]
     Value y0 = wavelet::dyadup(x, Value::scalar(0.0), Value::fromString("c"), e.allocator());
     ASSERT_EQ(y0.numel(), 5u);
-    EXPECT_DOUBLE_EQ(y0.doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(y0.doubleData()[1], 0.0);
-    EXPECT_DOUBLE_EQ(y0.doubleData()[4], 3.0);
+    EXPECT_DOUBLE_EQ(y0.data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(y0.data<keel::f64>()[1], 0.0);
+    EXPECT_DOUBLE_EQ(y0.data<keel::f64>()[4], 3.0);
 }
 
 TEST(DyadPublicApi, Wmaxlev)

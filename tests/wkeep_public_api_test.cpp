@@ -26,24 +26,24 @@ TEST(WkeepPublicApi, OneD)
     // centered (opt default Value::Empty) -> [4 5 6 7]
     Value c = wavelet::wkeep(x, wv(e, "4", "n4"));
     ASSERT_EQ(c.numel(), 4u);
-    EXPECT_DOUBLE_EQ(c.doubleData()[0], 4.0);
-    EXPECT_DOUBLE_EQ(c.doubleData()[3], 7.0);
+    EXPECT_DOUBLE_EQ(c.data<keel::f64>()[0], 4.0);
+    EXPECT_DOUBLE_EQ(c.data<keel::f64>()[3], 7.0);
     // 'l' -> first n
     Value l = wavelet::wkeep(x, wv(e, "4", "n4b"), wv(e, "'l'", "ol"), e.allocator());
-    EXPECT_DOUBLE_EQ(l.doubleData()[0], 1.0);
-    EXPECT_DOUBLE_EQ(l.doubleData()[3], 4.0);
+    EXPECT_DOUBLE_EQ(l.data<keel::f64>()[0], 1.0);
+    EXPECT_DOUBLE_EQ(l.data<keel::f64>()[3], 4.0);
     // 'r' -> last n
     Value r = wavelet::wkeep(x, wv(e, "4", "n4c"), wv(e, "'r'", "orr"), e.allocator());
-    EXPECT_DOUBLE_EQ(r.doubleData()[0], 7.0);
-    EXPECT_DOUBLE_EQ(r.doubleData()[3], 10.0);
+    EXPECT_DOUBLE_EQ(r.data<keel::f64>()[0], 7.0);
+    EXPECT_DOUBLE_EQ(r.data<keel::f64>()[3], 10.0);
     // numeric 1-based start = 2 -> x(2:5)
     Value s = wavelet::wkeep(x, wv(e, "4", "n4d"), wv(e, "2", "st2"), e.allocator());
-    EXPECT_DOUBLE_EQ(s.doubleData()[0], 2.0);
-    EXPECT_DOUBLE_EQ(s.doubleData()[3], 5.0);
+    EXPECT_DOUBLE_EQ(s.data<keel::f64>()[0], 2.0);
+    EXPECT_DOUBLE_EQ(s.data<keel::f64>()[3], 5.0);
     // out-of-range n returns x unchanged (probed R2025b)
     Value big = wavelet::wkeep(x, wv(e, "99", "nbig"));
     ASSERT_EQ(big.numel(), 10u);
-    EXPECT_DOUBLE_EQ(big.doubleData()[0], 1.0);
+    EXPECT_DOUBLE_EQ(big.data<keel::f64>()[0], 1.0);
 }
 
 TEST(WkeepPublicApi, TwoD)
@@ -55,10 +55,10 @@ TEST(WkeepPublicApi, TwoD)
                               e.allocator());
     EXPECT_EQ(tl.dims().rows(), 3u);
     EXPECT_EQ(tl.dims().cols(), 3u);
-    EXPECT_DOUBLE_EQ(tl.doubleData()[0], 1.0);  // (1,1)
-    EXPECT_DOUBLE_EQ(tl.doubleData()[3], 6.0);  // (1,2)
-    EXPECT_DOUBLE_EQ(tl.doubleData()[8], 13.0); // (3,3)
+    EXPECT_DOUBLE_EQ(tl.data<keel::f64>()[0], 1.0);  // (1,1)
+    EXPECT_DOUBLE_EQ(tl.data<keel::f64>()[3], 6.0);  // (1,2)
+    EXPECT_DOUBLE_EQ(tl.data<keel::f64>()[8], 13.0); // (3,3)
     // central 3x3 (opt default) -> rows/cols 2..4; (1,1) = M(2,2) = 7
     Value cen = wavelet::wkeep(M, wv(e, "[3 3]", "sz2"));
-    EXPECT_DOUBLE_EQ(cen.doubleData()[0], 7.0);
+    EXPECT_DOUBLE_EQ(cen.data<keel::f64>()[0], 7.0);
 }

@@ -125,7 +125,7 @@ inline keel::Array<keel::f64> readRealFilterVec(const Value &v,
 {
     if ((!v.isNumeric() && !v.isLogical()) || v.isComplex())
         throw Error(keel::String(msg), 0, 0, fn, "", errId);
-    return v.toDoubleArray();
+    return numkit::coerce::toDoubleArray(v);
 }
 
 inline stem::wavelet::ExtendMode parseModeOpt(keel::StringRef fn,
@@ -202,13 +202,13 @@ inline Value sliceContiguous(const Value &src,
     if (src.type() == ValueType::COMPLEX) {
         return fromBuffer(
             outDims,
-            keel::ArrayRef<keel::c64>(src.complexData() + offset, n),
+            keel::ArrayRef<keel::c64>(src.data<keel::c64>() + offset, n),
             ValueType::COMPLEX, mr);
     }
     if (src.type() == ValueType::COMPLEX_SINGLE) {
         return fromBuffer(
             outDims,
-            keel::ArrayRef<keel::c32>(src.complexSingleData() + offset, n),
+            keel::ArrayRef<keel::c32>(src.data<keel::c32>() + offset, n),
             ValueType::COMPLEX_SINGLE, mr);
     }
     return makeSliceView(src, outDims, offset, mr);
@@ -220,7 +220,7 @@ inline keel::Array<keel::usize> readBookkeeping1D(const Value &lVal,
                                                   keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::parse_bookkeeping_1d(lVal.viewDouble(scratch), mr);
+    auto res = stem::wavelet::parse_bookkeeping_1d(numkit::coerce::viewDouble(lVal, scratch), mr);
     if (!res.is_ok()) {
         throw Error(keel::format("{}: L elements must be finite non-negative integers", fn),
                     0, 0, fn, "", id);
@@ -239,7 +239,7 @@ inline stem::wavelet::Bookkeeping2D readBookkeeping2D(const Value &sVal,
                                                       keel::Allocator *mr)
 {
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::parse_bookkeeping_2d(sVal.viewMatDouble(scratch), mr);
+    auto res = stem::wavelet::parse_bookkeeping_2d(numkit::coerce::viewMatDouble(sVal, scratch), mr);
     if (!res.is_ok()) {
         throw Error(keel::format("{}: S must have at least 3 rows and 2 columns", fn),
                     0, 0, fn, "", id);

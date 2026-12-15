@@ -4,6 +4,7 @@
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/cell_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::wavelet {
 
@@ -28,7 +29,7 @@ void dwtWithFilters(const Value &x,
         return;
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::dwt(x.viewDouble(scratch), loD, hiD, mode, mr);
+    auto res = stem::wavelet::dwt(coerce::viewDouble(x, scratch), loD, hiD, mode, mr);
     if (!res.is_ok()) {
         throw Error("dwt: filter length < 2 or Lo_D/Hi_D length mismatch",
                     0, 0, "dwt", "", "numkit:dwt:filt");
@@ -58,7 +59,7 @@ Value idwtWithFilters(const Value &ca,
         return Value::matrix(isCol ? 0u : 1u, isCol ? 1u : 0u, outType, mr);
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::idwt(ca.viewDouble(scratch), cd.viewDouble(scratch), loR, hiR, len, mode, mr);
+    auto res = stem::wavelet::idwt(coerce::viewDouble(ca, scratch), coerce::viewDouble(cd, scratch), loR, hiR, len, mode, mr);
     if (!res.is_ok()) {
         throw Error("idwt: incompatible cA and cD lengths", 0, 0, "idwt", "", "numkit:idwt:size");
     }
@@ -84,7 +85,7 @@ Value appcoefWithFilters(const Value &c,
     const bool isCol = internal::isColVec(c);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto lv = internal::readBookkeeping1D(l, "appcoef", "numkit:appcoef:bounds", mr);
-    auto res = stem::wavelet::appcoef(c.viewDouble(scratch), lv.as_ref(), loR, hiR, target, mode, mr);
+    auto res = stem::wavelet::appcoef(coerce::viewDouble(c, scratch), lv.as_ref(), loR, hiR, target, mode, mr);
     if (!res.is_ok()) {
         throw Error("appcoef: C/L bounds", 0, 0, "appcoef", "", "numkit:appcoef:bounds");
     }
@@ -102,7 +103,7 @@ Value detcoefSingle(const Value &c, const Value &l, keel::i32 level, bool isCol,
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto lv = internal::readBookkeeping1D(l, "detcoef", "numkit:detcoef:bounds", mr);
-    auto res = stem::wavelet::detcoef(c.viewDouble(scratch), lv.as_ref(), level - 1, mr);
+    auto res = stem::wavelet::detcoef(coerce::viewDouble(c, scratch), lv.as_ref(), level - 1, mr);
     if (!res.is_ok()) {
         throw Error("detcoef: C/L bounds", 0, 0, "detcoef", "", "numkit:detcoef:bounds");
     }
@@ -153,8 +154,8 @@ void dwt(const Value &x,
                     0, 0, "dwt", "", "numkit:dwt:nargin");
     }
     const auto mode = internal::parseModeOpt("dwt", opts.slice(1u), 4u);
-    const keel::Array<keel::f64> loD = wnameOrLo.toDoubleArray(mr);
-    const keel::Array<keel::f64> hiD = opts[0].toDoubleArray(mr);
+    const keel::Array<keel::f64> loD = coerce::toDoubleArray(wnameOrLo, mr);
+    const keel::Array<keel::f64> hiD = coerce::toDoubleArray(opts[0], mr);
     dwtWithFilters(x, loD.as_ref(), hiD.as_ref(), mode, outs, mr);
 }
 
@@ -178,8 +179,8 @@ Value idwt(const Value &ca,
     }
     const keel::i64 len = parseOptionalLength(opts, 1u, modeStart);
     const auto mode = internal::parseModeOpt("idwt", opts.slice(modeStart), 4u + modeStart);
-    const keel::Array<keel::f64> loR = wnameOrLo.toDoubleArray(mr);
-    const keel::Array<keel::f64> hiR = opts[0].toDoubleArray(mr);
+    const keel::Array<keel::f64> loR = coerce::toDoubleArray(wnameOrLo, mr);
+    const keel::Array<keel::f64> hiR = coerce::toDoubleArray(opts[0], mr);
     return idwtWithFilters(ca, cd, loR.as_ref(), hiR.as_ref(), len, mode, mr);
 }
 
@@ -224,7 +225,7 @@ void wavedec(const Value &x,
         return;
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::wavedec(x.viewDouble(scratch), level, loStorage.as_ref(), hiStorage.as_ref(), mr);
+    auto res = stem::wavelet::wavedec(coerce::viewDouble(x, scratch), level, loStorage.as_ref(), hiStorage.as_ref(), mr);
     if (!res.is_ok()) {
         throw Error("wavedec: failed to decompose signal", 0, 0, "wavedec", "", "numkit:wavedec:failed");
     }
@@ -271,7 +272,7 @@ Value waverec(const Value &c,
     }
     const bool isCol = internal::isColVec(c);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::waverec(c.viewDouble(scratch), lv.as_ref(), loStorage.as_ref(), hiStorage.as_ref(), mr);
+    auto res = stem::wavelet::waverec(coerce::viewDouble(c, scratch), lv.as_ref(), loStorage.as_ref(), hiStorage.as_ref(), mr);
     if (!res.is_ok()) {
         throw Error("waverec: C/L mismatch", 0, 0, "waverec", "", "numkit:waverec:bounds");
     }
@@ -343,7 +344,7 @@ void detcoef(const Value &c,
                         0, 0, "detcoef", "", "numkit:detcoef:level");
         }
         keel::ArenaTemp scratch = keel::get_scratch(mr);
-        const auto lv = levels.viewDouble(scratch);
+        const auto lv = coerce::viewDouble(levels, scratch);
         if (!outs.empty()) {
             outs[0] = cells::fromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
                 const keel::i32 lev = argcheck::expectedPositiveInteger(lv[col], 3, "level", "detcoef");
@@ -381,7 +382,7 @@ void detcoef(const Value &c,
                     0, 0, "detcoef", "", "numkit:detcoef:level");
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto lv = levels.viewDouble(scratch);
+    const auto lv = coerce::viewDouble(levels, scratch);
     if (outs.size() >= 2u) {
         fillOutputs(outs, lv.size(), [&](keel::usize idx) {
             const keel::i32 lev = argcheck::expectedPositiveInteger(lv[idx], 3, "level", "detcoef");
@@ -407,7 +408,7 @@ void wenergy(const Value &c,
     const keel::usize nLev = lv.size() - 2u;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> ed(nLev, 0.0, mr);
-    const auto eaRes = stem::wavelet::wenergy(c.viewDouble(scratch), lv.as_ref(), ed.as_mut_ref());
+    const auto eaRes = stem::wavelet::wenergy(coerce::viewDouble(c, scratch), lv.as_ref(), ed.as_mut_ref());
     const keel::f64 ea = eaRes.is_ok() ? *eaRes : 0.0;
     fillOutputs(outs, 2u, [&](keel::usize idx) {
         return (idx == 0u) ? Value::scalar(ea, mr)
@@ -468,7 +469,7 @@ Value upcoef(const Value &type,
                                                 "upcoef: Lo_R and Hi_R must be real numeric");
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto yRes = stem::wavelet::upcoef(x.viewDouble(scratch), loStorage.as_ref(), hiStorage.as_ref(),
+    auto yRes = stem::wavelet::upcoef(coerce::viewDouble(x, scratch), loStorage.as_ref(), hiStorage.as_ref(),
                                       o == "d", n, len, mr);
     if (!yRes.is_ok()) {
         throw Error("upcoef: failed to upsample coefficients", 0, 0, "upcoef", "", "numkit:upcoef:failed");
@@ -549,7 +550,7 @@ Value wrcoef(const Value &type,
     const bool isDetail = (tl == "d");
     const keel::i32 kLevel = (isDetail && n >= 1) ? (n - 1) : n;
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto recRes = stem::wavelet::wrcoef(c.viewDouble(scratch), lv.as_ref(), loR, hiR, isDetail, kLevel, mr);
+    auto recRes = stem::wavelet::wrcoef(coerce::viewDouble(c, scratch), lv.as_ref(), loR, hiR, isDetail, kLevel, mr);
     if (!recRes.is_ok()) {
         throw Error("wrcoef: failed to reconstruct branch", 0, 0, "wrcoef", "", "numkit:wrcoef:cl");
     }

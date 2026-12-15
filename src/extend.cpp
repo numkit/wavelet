@@ -2,6 +2,7 @@
 
 #include "wavelet_internal.hpp"
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::wavelet {
 
@@ -55,7 +56,7 @@ void parseExtLf(const Value &lf, keel::i64 &lfRows, keel::i64 &lfCols, bool twoD
                     0, 0, "wextend", "", "numkit:wextend:expectedInteger");
     }
     keel::ArenaTemp scratch = keel::get_scratch();
-    const auto v = lf.viewDouble(scratch);
+    const auto v = coerce::viewDouble(lf, scratch);
     if (v.size() == 2u && twoDim) {
         const keel::f64 a = v[0];
         const keel::f64 b = v[1];
@@ -108,7 +109,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (len.numel() == 2u) {
-        const auto lv = len.viewDouble(scratch);
+        const auto lv = coerce::viewDouble(len, scratch);
         keel::i64 rKeep = 0;
         keel::i64 cKeep = 0;
         if (xIsVec) {
@@ -134,7 +135,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
         keel::i64 fr1 = 1;
         keel::i64 fc1 = 1;
         if (!opt.isUnset() && !opt.isEmpty() && opt.numel() == 2u) {
-            const auto ov = opt.viewDouble(scratch);
+            const auto ov = coerce::viewDouble(opt, scratch);
             fr1 = keel::as<keel::i64>(ov[0]);
             fc1 = keel::as<keel::i64>(ov[1]);
         } else if (!opt.isUnset() && !opt.isEmpty() && !opt.isText()) {
@@ -156,7 +157,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
         if (x.isComplex()) {
             keel::Array<keel::c64> sub(outR * outC, scratch.allocator());
             stem::wavelet::wkeep_2d_submatrix<keel::c64>(
-                keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols), firstR, firstC,
+                keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), rows, cols), firstR, firstC,
                 keel::MutMatRef<keel::c64>(sub.as_mut_ref(), outR, outC));
             return numkit::narrowDoubleToSingleIf(
                 fromBuffer(Dims(outR, outC), sub.as_ref(), ValueType::COMPLEX, mr),
@@ -164,7 +165,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
         }
         keel::Array<keel::f64> sub(outR * outC, scratch.allocator());
         stem::wavelet::wkeep_2d_submatrix<keel::f64>(
-            keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols), firstR, firstC,
+            keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), rows, cols), firstR, firstC,
             keel::MutMatRef<keel::f64>(sub.as_mut_ref(), outR, outC));
         return fromBuffer(Dims(outR, outC), sub.as_ref(), x.type(), mr);
     }
@@ -174,7 +175,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
                                  len.dims().toString()),
                     0, 0, "wkeep", "", "numkit:wkeep:inputType");
     }
-    const keel::f64 nD = len.viewDouble(scratch)[0];
+    const keel::f64 nD = coerce::viewDouble(len, scratch)[0];
     if (!validKeepLen(nD, keel::as<keel::i64>(nTotal))) return x;
     const keel::i64 n = keel::as<keel::i64>(nD);
 
@@ -193,7 +194,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
                             0, 0, "wkeep", "", "numkit:wkeep:opt");
             }
         } else {
-            const keel::f64 f = opt.viewDouble(scratch)[0];
+            const keel::f64 f = coerce::viewDouble(opt, scratch)[0];
             if (f != keel::floor(f)) {
                 throw Error("wkeep: optional argument FIRST must be an integer start index.",
                             0, 0, "wkeep", "", "numkit:wkeep:opt");
@@ -289,14 +290,14 @@ Value wextend(const Value &type,
         keel::usize outR = 0u;
         keel::usize outC = 0u;
         if (x.isComplex()) {
-            auto ext = stem::wavelet::wextend_1d(x.viewComplex(scratch), lfRows, sideEnum,
+            auto ext = stem::wavelet::wextend_1d(coerce::viewComplex(x, scratch), lfRows, sideEnum,
                                                  modeEnum, scratch.allocator());
             internal::outVecShape(col, ext->size(), outR, outC);
             return numkit::narrowDoubleToSingleIf(
                 fromBuffer(Dims(outR, outC), ext->as_ref(), ValueType::COMPLEX, mr),
                 x.type() == ValueType::COMPLEX_SINGLE, mr);
         }
-        auto ext = stem::wavelet::wextend_1d(x.viewDouble(scratch), lfRows, sideEnum,
+        auto ext = stem::wavelet::wextend_1d(coerce::viewDouble(x, scratch), lfRows, sideEnum,
                                              modeEnum, scratch.allocator());
         internal::outVecShape(col, ext->size(), outR, outC);
         return fromBuffer(Dims(outR, outC), ext->as_ref(), x.type(), mr);
@@ -308,7 +309,7 @@ Value wextend(const Value &type,
     const auto sideCEnum = mapExtendSide(sideCols == 'n' ? 'b' : sideCols);
     if (x.isComplex()) {
         auto ext = stem::wavelet::wextend_2d(
-            keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols),
+            keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), rows, cols),
             doExtR ? lfRows : 0, doExtC ? lfCols : 0, doExtR, doExtC,
             sideREnum, sideCEnum, modeEnum, scratch.allocator());
         return numkit::narrowDoubleToSingleIf(
@@ -316,7 +317,7 @@ Value wextend(const Value &type,
             x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
     auto ext = stem::wavelet::wextend_2d(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols),
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), rows, cols),
         doExtR ? lfRows : 0, doExtC ? lfCols : 0, doExtR, doExtC,
         sideREnum, sideCEnum, modeEnum, scratch.allocator());
     return fromBuffer(Dims(ext->rows, ext->cols), ext->data.as_ref(), x.type(), mr);

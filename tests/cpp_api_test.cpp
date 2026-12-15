@@ -15,7 +15,7 @@ using numkit::ValueType;
 Value makeRow(std::initializer_list<double> xs)
 {
     Value v = Value::matrix(1u, xs.size(), ValueType::DOUBLE);
-    double *d = v.doubleDataMut();
+    double *d = v.dataMut<keel::f64>();
     std::size_t i = 0;
     for (double x : xs) d[i++] = x;
     return v;
@@ -24,7 +24,7 @@ Value makeRow(std::initializer_list<double> xs)
 Value makeMat2x2(double a00, double a01, double a10, double a11)
 {
     Value m = Value::matrix(2u, 2u, ValueType::DOUBLE);
-    double *d = m.doubleDataMut();
+    double *d = m.dataMut<keel::f64>();
     d[0] = a00;
     d[1] = a10;
     d[2] = a01;
@@ -38,7 +38,7 @@ TEST(WaveletCppApiTest, FilterBanksAndFamilies)
 
     auto [loD, hiD, loR, hiR] = wv::wfilters<4>(Value::fromString("db2"));
     ASSERT_EQ(loD.numel(), 4u);
-    EXPECT_NEAR(loD.doubleData()[0], -0.1294095225512603, 1e-12);
+    EXPECT_NEAR(loD.data<keel::f64>()[0], -0.1294095225512603, 1e-12);
     EXPECT_EQ(hiR.numel(), 4u);
 
     const Value dMat = wv::wfilters(Value::fromString("haar"), Value::fromString("d"));
@@ -51,18 +51,18 @@ TEST(WaveletCppApiTest, FilterBanksAndFamilies)
     EXPECT_EQ(wv::symwavf(Value::fromString("sym4")).numel(), 8u);
 
     auto [oLoD, oHiD, oLoR, oHiR] = wv::orthfilt<4>(sDb2);
-    EXPECT_NEAR(oLoD.doubleData()[3], 0.4829629131445341, 1e-12);
+    EXPECT_NEAR(oLoD.data<keel::f64>()[3], 0.4829629131445341, 1e-12);
     EXPECT_EQ(oLoR.numel(), 4u);
     EXPECT_EQ(oHiD.numel(), 4u);
     EXPECT_EQ(oHiR.numel(), 4u);
 
     const Value q = wv::qmf(makeRow({1.0, 2.0, 3.0, 4.0}));
-    EXPECT_DOUBLE_EQ(q.doubleData()[0], 4.0);
-    EXPECT_DOUBLE_EQ(q.doubleData()[1], -3.0);
+    EXPECT_DOUBLE_EQ(q.data<keel::f64>()[0], 4.0);
+    EXPECT_DOUBLE_EQ(q.data<keel::f64>()[1], -3.0);
 
     const Value r = wv::wrev(makeRow({1.0, 2.0, 3.0}));
-    EXPECT_DOUBLE_EQ(r.doubleData()[0], 3.0);
-    EXPECT_DOUBLE_EQ(r.doubleData()[2], 1.0);
+    EXPECT_DOUBLE_EQ(r.data<keel::f64>()[0], 3.0);
+    EXPECT_DOUBLE_EQ(r.data<keel::f64>()[2], 1.0);
 }
 
 TEST(WaveletCppApiTest, Dwt1DAndMultilevel)
@@ -77,12 +77,12 @@ TEST(WaveletCppApiTest, Dwt1DAndMultilevel)
     EXPECT_EQ(cD.numel(), 4u);
     const Value rec1 = wv::idwt(cA, cD, haar);
     ASSERT_EQ(rec1.numel(), 8u);
-    for (std::size_t i = 0; i < 8; ++i) EXPECT_NEAR(rec1.doubleData()[i], x.doubleData()[i], 1e-12);
+    for (std::size_t i = 0; i < 8; ++i) EXPECT_NEAR(rec1.data<keel::f64>()[i], x.data<keel::f64>()[i], 1e-12);
 
     auto [C, L] = wv::wavedec<2>(x, Value::scalar(2.0), haar);
     const Value recM = wv::waverec(C, L, haar);
     ASSERT_EQ(recM.numel(), 8u);
-    for (std::size_t i = 0; i < 8; ++i) EXPECT_NEAR(recM.doubleData()[i], x.doubleData()[i], 1e-12);
+    for (std::size_t i = 0; i < 8; ++i) EXPECT_NEAR(recM.data<keel::f64>()[i], x.data<keel::f64>()[i], 1e-12);
 
     const Value a1 = wv::appcoef(C, L, haar);
     EXPECT_EQ(a1.numel(), 2u);
@@ -91,15 +91,15 @@ TEST(WaveletCppApiTest, Dwt1DAndMultilevel)
     EXPECT_EQ(d2.numel(), 2u);
 
     auto [Ea, Ed] = wv::wenergy<2>(C, L);
-    EXPECT_NEAR(Ea.toScalar() + Ed.doubleData()[0] + Ed.doubleData()[1], 100.0, 1e-10);
+    EXPECT_NEAR(Ea.toScalar() + Ed.data<keel::f64>()[0] + Ed.data<keel::f64>()[1], 100.0, 1e-10);
 
     const Value up = wv::upcoef(Value::fromString("a"), Value::scalar(5.0), Value::fromString("db1"), Value::scalar(2.0));
     EXPECT_EQ(up.numel(), 4u);
-    EXPECT_NEAR(up.doubleData()[0], 2.5, 1e-12);
+    EXPECT_NEAR(up.data<keel::f64>()[0], 2.5, 1e-12);
 
     const Value wr = wv::wrcoef(Value::fromString("a"), C, L, haar, Value::scalar(0.0));
     EXPECT_EQ(wr.numel(), 8u);
-    EXPECT_NEAR(wr.doubleData()[0], 1.0, 1e-12);
+    EXPECT_NEAR(wr.data<keel::f64>()[0], 1.0, 1e-12);
 
     EXPECT_DOUBLE_EQ(wv::wmaxlev(Value::scalar(64.0), Value::fromString("db2")).toScalar(), 4.0);
 }
@@ -115,12 +115,12 @@ TEST(WaveletCppApiTest, Dwt2DAndHaarAndBoundary)
     const Value rec2 = wv::idwt2(cA, cH, cV, cD, haar, makeRow({2.0, 2.0}));
     EXPECT_EQ(rec2.dims().rows(), 2u);
     EXPECT_EQ(rec2.dims().cols(), 2u);
-    EXPECT_NEAR(rec2.doubleData()[0], 1.0, 1e-12);
-    EXPECT_NEAR(rec2.doubleData()[3], 4.0, 1e-12);
+    EXPECT_NEAR(rec2.data<keel::f64>()[0], 1.0, 1e-12);
+    EXPECT_NEAR(rec2.data<keel::f64>()[3], 4.0, 1e-12);
 
     auto [C2, S2] = wv::wavedec2<2>(mat, Value::scalar(1.0), haar);
     const Value wr2 = wv::waverec2(C2, S2, haar);
-    EXPECT_NEAR(wr2.doubleData()[0], 1.0, 1e-12);
+    EXPECT_NEAR(wr2.data<keel::f64>()[0], 1.0, 1e-12);
     EXPECT_EQ(wv::appcoef2(C2, S2, haar, Value::scalar(1.0)).numel(), 1u);
     auto [dh, dv, dd] = wv::detcoef2<3>(Value::fromString("all"), C2, S2, Value::scalar(1.0));
     EXPECT_EQ(dh.numel(), 1u);
@@ -130,7 +130,7 @@ TEST(WaveletCppApiTest, Dwt2DAndHaarAndBoundary)
     const Value x8 = makeRow({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0});
     auto [ha, hd] = wv::haart<2>(x8, Value::scalar(2.0), Value::fromString("integer"));
     const Value ihr = wv::ihaart(ha, hd, Value::scalar(0.0), Value::fromString("integer"));
-    for (std::size_t i = 0; i < 8; ++i) EXPECT_NEAR(ihr.doubleData()[i], x8.doubleData()[i], 1e-12);
+    for (std::size_t i = 0; i < 8; ++i) EXPECT_NEAR(ihr.data<keel::f64>()[i], x8.data<keel::f64>()[i], 1e-12);
 
     EXPECT_EQ(wv::dyaddown(x8).numel(), 4u);
     EXPECT_EQ(wv::dyadup(makeRow({1.0, 2.0, 3.0})).numel(), 7u);
@@ -145,7 +145,7 @@ TEST(WaveletCppApiTest, DenoisePacketsSwtModwtAndShapes)
     const Value x8 = makeRow({1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0});
     const Value db1 = Value::fromString("db1");
 
-    EXPECT_NEAR(wv::wthresh(makeRow({3.0, -1.0}), Value::fromString("s"), Value::scalar(2.0)).doubleData()[0], 1.0, 1e-12);
+    EXPECT_NEAR(wv::wthresh(makeRow({3.0, -1.0}), Value::fromString("s"), Value::scalar(2.0)).data<keel::f64>()[0], 1.0, 1e-12);
     const Value shanOpt[1] = {Value::fromString("shannon")};
     EXPECT_NEAR(wv::wentropy(makeRow({1.0, 2.0, 3.0, 4.0}), shanOpt).toScalar(), -69.681618, 1e-4);
     auto [thr, sorh, keepapp] = wv::ddencmp<3>(Value::fromString("den"), Value::fromString("wv"), x8);
@@ -173,12 +173,12 @@ TEST(WaveletCppApiTest, DenoisePacketsSwtModwtAndShapes)
     const Value swc = wv::swt(x8, Value::scalar(2.0), db1);
     EXPECT_EQ(swc.dims().rows(), 3u);
     const Value irecS = wv::iswt(swc, db1);
-    EXPECT_NEAR(irecS.doubleData()[0], 1.0, 1e-11);
+    EXPECT_NEAR(irecS.data<keel::f64>()[0], 1.0, 1e-11);
 
     const Value mw = wv::modwt(x8, Value::fromString("db2"), Value::scalar(2.0));
     EXPECT_EQ(mw.dims().rows(), 3u);
     const Value imw = wv::imodwt(mw, Value::fromString("db2"));
-    EXPECT_NEAR(imw.doubleData()[0], 1.0, 1e-11);
+    EXPECT_NEAR(imw.data<keel::f64>()[0], 1.0, 1e-11);
 
     auto [mPsi, mX] = wv::mexihat<2>(Value::scalar(-5.0), Value::scalar(5.0), Value::scalar(64.0));
     EXPECT_EQ(mPsi.numel(), 64u);

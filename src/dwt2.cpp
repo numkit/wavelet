@@ -3,6 +3,7 @@
 #include "wavelet_internal.hpp"
 #include <keel/core.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::wavelet {
 
@@ -27,7 +28,7 @@ void parseSizArg(const Value &siz,
                     0, 0, "idwt2", "", "numkit:idwt2:size");
     }
     keel::ArenaTemp scratch = keel::get_scratch();
-    const auto sv = siz.viewDouble(scratch);
+    const auto sv = coerce::viewDouble(siz, scratch);
     const keel::f64 r = sv[0];
     const keel::f64 c = sv[1];
     if (!keel::is_finite(r) || !keel::is_integer(r) || r < 0.0 || r > 9007199254740992.0 ||
@@ -57,7 +58,7 @@ Value appcoef2WithFilters(const Value &c,
         throw Error("appcoef2: level out of range [0, N]", 0, 0, "appcoef2", "", "numkit:appcoef2:level");
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto rRes = stem::wavelet::appcoef2(c.viewDouble(scratch), bk.rows.as_ref(), bk.cols.as_ref(),
+    auto rRes = stem::wavelet::appcoef2(coerce::viewDouble(c, scratch), bk.rows.as_ref(), bk.cols.as_ref(),
                                         loR, hiR, target, mr);
     if (!rRes.is_ok()) {
         throw Error("appcoef2: C/S bounds mismatch", 0, 0, "appcoef2", "", "numkit:appcoef2:size");
@@ -123,7 +124,7 @@ void dwt2(const Value &x,
         return;
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto res = stem::wavelet::dwt2(x.viewMatDouble(scratch), loStorage.as_ref(), hiStorage.as_ref(), mode, mr);
+    auto res = stem::wavelet::dwt2(coerce::viewMatDouble(x, scratch), loStorage.as_ref(), hiStorage.as_ref(), mode, mr);
     if (!res.is_ok()) {
         throw Error("dwt2: failed to compute 2-D DWT", 0, 0, "dwt2", "", "numkit:dwt2:failed");
     }
@@ -232,7 +233,7 @@ Value idwt2(const Value &ca,
 
     if (anyCplx) {
         auto bandC = [&](const Value &v) {
-            return v.isEmpty() ? keel::MatRef<keel::c64>() : v.viewMatComplex(scratch);
+            return v.isEmpty() ? keel::MatRef<keel::c64>() : coerce::viewMatComplex(v, scratch);
         };
         auto res = stem::wavelet::idwt2(
             bandC(ca), bandC(ch), bandC(cv), bandC(cd),
@@ -244,7 +245,7 @@ Value idwt2(const Value &ca,
     }
 
     auto bandD = [&](const Value &v) {
-        return v.isEmpty() ? keel::MatRef<keel::f64>() : v.viewMatDouble(scratch);
+        return v.isEmpty() ? keel::MatRef<keel::f64>() : coerce::viewMatDouble(v, scratch);
     };
     auto res = stem::wavelet::idwt2(
         bandD(ca), bandD(ch), bandD(cv), bandD(cd),
@@ -291,8 +292,8 @@ void wavedec2(const Value &x,
     if (rows == 0u || cols == 0u) {
         const keel::usize r = keel::as<keel::usize>(level) + 2u;
         Value s = Value::matrix(r, 2u, ValueType::DOUBLE, mr);
-        s.doubleDataMut()[r - 1u] = keel::as<keel::f64>(rows);
-        s.doubleDataMut()[2u * r - 1u] = keel::as<keel::f64>(cols);
+        s.dataMut<keel::f64>()[r - 1u] = keel::as<keel::f64>(rows);
+        s.dataMut<keel::f64>()[2u * r - 1u] = keel::as<keel::f64>(cols);
         fillOutputs(outs, 2u, [&](keel::usize idx) {
             return (idx == 0u) ? Value::matrix(1u, 0u, ValueType::DOUBLE, mr) : s;
         });
@@ -300,7 +301,7 @@ void wavedec2(const Value &x,
     }
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto rRes = stem::wavelet::wavedec2(x.viewMatDouble(scratch), level,
+    auto rRes = stem::wavelet::wavedec2(coerce::viewMatDouble(x, scratch), level,
                                         loStorage.as_ref(), hiStorage.as_ref(), mr);
     if (!rRes.is_ok()) {
         throw Error("wavedec2: failed to decompose 2-D signal",
@@ -312,7 +313,7 @@ void wavedec2(const Value &x,
         Value s = Value::matrix(r, 2u, ValueType::DOUBLE, mr);
         keel::discard(stem::wavelet::pack_bookkeeping_2d(
             rRes->s_rows.as_ref(), rRes->s_cols.as_ref(),
-            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(s.doubleDataMut(), r * 2u), r, 2u)));
+            keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(s.dataMut<keel::f64>(), r * 2u), r, 2u)));
         return s;
     });
 }

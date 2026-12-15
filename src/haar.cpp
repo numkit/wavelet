@@ -5,6 +5,7 @@
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/cell_ops.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::wavelet {
 
@@ -135,7 +136,7 @@ void haart(const Value &x,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (x.isComplex()) {
         auto hp = stem::wavelet::haart_pyramid(
-            keel::MatRef<keel::c64>(x.viewComplex(scratch), colLen, ncols), lev, mr);
+            keel::MatRef<keel::c64>(coerce::viewComplex(x, scratch), colLen, ncols), lev, mr);
         if (!hp.is_ok()) throw Error("haart: pyramid failed", 0, 0, "haart", "", "numkit:haart:failed");
         fillOutputs(outs, 2u, [&](keel::usize idx) {
             if (idx == 0u) {
@@ -155,7 +156,7 @@ void haart(const Value &x,
     }
 
     auto hp = stem::wavelet::haart_pyramid(
-        keel::MatRef<keel::f64>(x.viewDouble(scratch), colLen, ncols), lev, integerMode, mr);
+        keel::MatRef<keel::f64>(coerce::viewDouble(x, scratch), colLen, ncols), lev, integerMode, mr);
     if (!hp.is_ok()) throw Error("haart: pyramid failed", 0, 0, "haart", "", "numkit:haart:failed");
     fillOutputs(outs, 2u, [&](keel::usize idx) {
         if (idx == 0u) {
@@ -219,7 +220,7 @@ Value ihaart(const Value &a,
             throw Error("ihaart: detail dimensions are inconsistent with the approximation",
                         0, 0, "ihaart", "", "numkit:ihaart:dimMismatch");
         }
-        detRefs[idx] = elem.viewMatDouble(scratch);
+        detRefs[idx] = coerce::viewMatDouble(elem, scratch);
     };
 
     if (isCell) cells::forEach(d, validateDetail);
@@ -227,13 +228,13 @@ Value ihaart(const Value &a,
 
     if (a.isComplex()) {
         auto res = stem::wavelet::ihaart_pyramid(
-            a.viewMatComplex(scratch), detRefs.as_ref(), level, mr);
+            coerce::viewMatComplex(a, scratch), detRefs.as_ref(), level, mr);
         if (!res.is_ok()) throw Error("ihaart: reconstruction failed", 0, 0, "ihaart", "", "numkit:ihaart:dimMismatch");
         return fromBuffer(Dims(res->rows, res->cols), res->data.as_ref(), ValueType::COMPLEX, mr);
     }
 
     auto res = stem::wavelet::ihaart_pyramid(
-        a.viewMatDouble(scratch), detRefs.as_ref(), level, integerMode, mr);
+        coerce::viewMatDouble(a, scratch), detRefs.as_ref(), level, integerMode, mr);
     if (!res.is_ok()) throw Error("ihaart: reconstruction failed", 0, 0, "ihaart", "", "numkit:ihaart:dimMismatch");
     const ValueType outType = (a.type() == ValueType::SINGLE) ? ValueType::SINGLE : ValueType::DOUBLE;
     return internal::matFromReal(res->data.as_ref(), res->rows, res->cols, outType, mr);
@@ -251,7 +252,7 @@ Value dyaddown(const Value &x, const Value &opt1, const Value &opt2, keel::Alloc
     keel::usize cols = 0u;
     internal::readVecShape(x, rows, cols);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
 
     if (rows <= 1u || cols <= 1u) {
         const keel::usize n = rows * cols;
@@ -261,7 +262,7 @@ Value dyaddown(const Value &x, const Value &opt1, const Value &opt2, keel::Alloc
         internal::outVecShape(cols == 1u && rows > 1u, outN, outR, outC);
         Value y = Value::matrix(outR, outC, ValueType::DOUBLE, mr);
         if (outN == 0u) return y;
-        keel::discard(stem::wavelet::dyaddown_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outN)));
+        keel::discard(stem::wavelet::dyaddown_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.dataMut<keel::f64>(), outN)));
         return y;
     }
 
@@ -273,7 +274,7 @@ Value dyaddown(const Value &x, const Value &opt1, const Value &opt2, keel::Alloc
     if (resR == 0u || resC == 0u) return y;
     keel::discard(stem::wavelet::dyaddown_2d(
         keel::MatRef<keel::f64>(xv, rows, cols), odd != 0, mapDyadAxis(type),
-        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), resR * resC), resR, resC)));
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.dataMut<keel::f64>(), resR * resC), resR, resC)));
     return y;
 }
 
@@ -289,7 +290,7 @@ Value dyadup(const Value &x, const Value &opt1, const Value &opt2, keel::Allocat
     keel::usize cols = 0u;
     internal::readVecShape(x, rows, cols);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
 
     if (rows <= 1u || cols <= 1u) {
         const keel::usize n = rows * cols;
@@ -299,7 +300,7 @@ Value dyadup(const Value &x, const Value &opt1, const Value &opt2, keel::Allocat
         internal::outVecShape(cols == 1u && rows > 1u, outN, outR, outC);
         Value y = Value::matrix(outR, outC, ValueType::DOUBLE, mr);
         if (outN == 0u) return y;
-        keel::discard(stem::wavelet::dyadup_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.doubleDataMut(), outN)));
+        keel::discard(stem::wavelet::dyadup_1d(xv, odd != 0, keel::MutArrayRef<keel::f64>(y.dataMut<keel::f64>(), outN)));
         return y;
     }
 
@@ -311,7 +312,7 @@ Value dyadup(const Value &x, const Value &opt1, const Value &opt2, keel::Allocat
     if (resR == 0u || resC == 0u) return y;
     keel::discard(stem::wavelet::dyadup_2d(
         keel::MatRef<keel::f64>(xv, rows, cols), odd != 0, mapDyadAxis(type),
-        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.doubleDataMut(), resR * resC), resR, resC)));
+        keel::MutMatRef<keel::f64>(keel::MutArrayRef<keel::f64>(y.dataMut<keel::f64>(), resR * resC), resR, resC)));
     return y;
 }
 
@@ -324,7 +325,7 @@ Value wmaxlev(const Value &sz, const Value &wname, keel::Allocator *mr)
         throw Error("wmaxlev: N must not be empty", 0, 0, "wmaxlev", "", "numkit:wmaxlev:empty");
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto nv = sz.viewDouble(scratch);
+    const auto nv = coerce::viewDouble(sz, scratch);
     const keel::f64 nMin = *keel::min_element(nv.begin(), nv.end());
     const auto fb = internal::lookupFilterBank(wname.toString(), mr);
     const keel::usize lf = fb.lo_d.size();

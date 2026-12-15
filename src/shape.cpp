@@ -5,6 +5,7 @@
 #include <keel/number.h>
 #include <keel/core.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::wavelet {
 
@@ -56,8 +57,8 @@ void emitShapeGridReal(const char *fn,
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     if (n > 0u) {
-        keel::discard(kernel(lb, ub, keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), n),
-                     keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
+        keel::discard(kernel(lb, ub, keel::MutArrayRef<keel::f64>(pv.dataMut<keel::f64>(), n),
+                     keel::MutArrayRef<keel::f64>(xv.dataMut<keel::f64>(), n)));
     }
     fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -88,7 +89,7 @@ Value meyeraux(const Value &x, keel::Allocator *mr)
     internal::requireWaveClass(x, "meyeraux", "X", 1, internal::WvClasses::FloatOnly);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> tmp(x.numel(), scratch.allocator());
-    keel::discard(stem::wavelet::meyeraux(x.viewDouble(scratch), tmp.as_mut_ref()));
+    keel::discard(stem::wavelet::meyeraux(coerce::viewDouble(x, scratch), tmp.as_mut_ref()));
     return fromBuffer(x.dims(), tmp.as_ref(), x.type(), mr);
 }
 
@@ -111,8 +112,8 @@ void shanwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::COMPLEX, mr);
     if (n > 0u) {
-        keel::discard(stem::wavelet::shanwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
+        keel::discard(stem::wavelet::shanwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.dataMut<keel::c64>(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.dataMut<keel::f64>(), n)));
     }
     fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -136,8 +137,8 @@ void cmorwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::COMPLEX, mr);
     if (n > 0u) {
-        keel::discard(stem::wavelet::cmorwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
+        keel::discard(stem::wavelet::cmorwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.dataMut<keel::c64>(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.dataMut<keel::f64>(), n)));
     }
     fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -163,8 +164,8 @@ void fbspwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::COMPLEX, mr);
     if (n > 0u) {
-        keel::discard(stem::wavelet::fbspwavf(lb, ub, m, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
+        keel::discard(stem::wavelet::fbspwavf(lb, ub, m, fb, fc, keel::MutArrayRef<keel::c64>(pv.dataMut<keel::c64>(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.dataMut<keel::f64>(), n)));
     }
     fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -181,8 +182,8 @@ void gauswavf(const Value &lbVal, const Value &ubVal, const Value &nVal, const V
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     if (n > 0u) {
-        keel::discard(stem::wavelet::gauswavf(lb, ub, p, keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
+        keel::discard(stem::wavelet::gauswavf(lb, ub, p, keel::MutArrayRef<keel::f64>(pv.dataMut<keel::f64>(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.dataMut<keel::f64>(), n)));
     }
     fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -199,8 +200,8 @@ void cgauwavf(const Value &lbVal, const Value &ubVal, const Value &nVal, const V
     Value xv = Value::matrix(1u, n, ValueType::DOUBLE, mr);
     Value pv = Value::matrix(1u, n, ValueType::COMPLEX, mr);
     if (n > 0u) {
-        keel::discard(stem::wavelet::cgauwavf(lb, ub, p, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
-                                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n), mr));
+        keel::discard(stem::wavelet::cgauwavf(lb, ub, p, keel::MutArrayRef<keel::c64>(pv.dataMut<keel::c64>(), n),
+                                      keel::MutArrayRef<keel::f64>(xv.dataMut<keel::f64>(), n), mr));
     }
     fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
@@ -271,7 +272,7 @@ Value scal2frq(const Value &a, const Value &wnameVal, const Value &deltaVal, kee
         throw Error("scal2frq: sampling period DELTA must be finite and positive", 0, 0, "scal2frq", "", "numkit:scal2frq:invalidDelta");
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    auto sRes = stem::wavelet::scal2frq(a.viewDouble(scratch), wname, delta, scratch.allocator());
+    auto sRes = stem::wavelet::scal2frq(coerce::viewDouble(a, scratch), wname, delta, scratch.allocator());
     if (!sRes.is_ok()) {
         if (sRes.error().code == keel::ErrorCode::NotFound) {
             throw Error(keel::format("centfrq: invalid or unsupported wavelet '{}'", wname),
@@ -296,7 +297,7 @@ void cwt(const Value &x,
         throw Error("cwt: X must be a 1-D vector with at least 4 samples", 0, 0, "cwt", "", "numkit:cwt:expectedVector");
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
-    const auto xv = x.viewDouble(scratch);
+    const auto xv = coerce::viewDouble(x, scratch);
     if (!stem::wavelet::all_finite(xv)) {
         throw Error("cwt: X must be finite", 0, 0, "cwt", "", "numkit:cwt:expectedFinite");
     }
@@ -332,7 +333,7 @@ void cwt(const Value &x,
                 throw Error("cwt: WaveletParameters must be a 2-element real vector [gamma, TimeBandwidth]",
                             0, 0, "cwt", "", "numkit:cwt:invalidWaveletParameters");
             }
-            const auto v = val.viewDouble(scratch);
+            const auto v = coerce::viewDouble(val, scratch);
             gamma = v[0];
             timeBandwidth = v[1];
             if (!keel::is_finite(gamma) || !keel::is_finite(timeBandwidth)) {

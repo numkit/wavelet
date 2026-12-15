@@ -4,6 +4,7 @@
 
 #include <keel/vmath.h>
 #include <numkit/value/value_factory.hpp>
+#include <numkit/value/coercions.hpp>
 
 namespace numkit::wavelet {
 
@@ -38,7 +39,7 @@ keel::Array<keel::f64> extractSwtFilterVec(const Value &v, const char *fn)
         throw Error(keel::format("{}: expected real numeric filter vector", fn),
                     0, 0, fn, "", keel::format("numkit:{}:filter", fn));
     }
-    return v.toDoubleArray();
+    return coerce::toDoubleArray(v);
 }
 
 void checkSwtArgs(const Value &x, keel::i32 n,
@@ -108,7 +109,7 @@ void swt(const Value &x,
             });
             return;
         }
-        auto res = stem::wavelet::swt_ad(x.viewDouble(scratch), lev, loStorage.as_ref(),
+        auto res = stem::wavelet::swt_ad(coerce::viewDouble(x, scratch), lev, loStorage.as_ref(),
                                          hiStorage.as_ref(), mr);
         if (!res.is_ok()) throw Error("swt: signal length must be divisible by 2^n", 0, 0, "swt", "", "numkit:swt:size");
         fillOutputs(outs, 2u, [&](keel::usize idx) {
@@ -124,7 +125,7 @@ void swt(const Value &x,
         }
         return;
     }
-    auto res = stem::wavelet::swt_packed(x.viewDouble(scratch), lev, loStorage.as_ref(),
+    auto res = stem::wavelet::swt_packed(coerce::viewDouble(x, scratch), lev, loStorage.as_ref(),
                                          hiStorage.as_ref(), mr);
     if (!res.is_ok()) throw Error("swt: signal length must be divisible by 2^n", 0, 0, "swt", "", "numkit:swt:size");
     if (!outs.empty()) {
@@ -180,7 +181,7 @@ Value iswt(const Value &in1,
         internal::requireNonempty(in1, "iswt", "SWC", 1);
         internal::requireWaveClass(in1, "iswt", "SWC", 1, internal::WvClasses::IntWavelet);
         if (in1.dims().rows() < 2u) return in1;
-        auto res = stem::wavelet::iswt_swc(in1.viewMatDouble(scratch), loStorage.as_ref(),
+        auto res = stem::wavelet::iswt_swc(coerce::viewMatDouble(in1, scratch), loStorage.as_ref(),
                                            hiStorage.as_ref(), mapIswtQuantize(in1.type()), scratch.allocator());
         if (!res.is_ok()) throwIswtError(res.error(), in1.dims().cols(), in1.dims().rows());
         return internal::rowFromReal(res->as_ref(), in1.type(), mr);
@@ -195,7 +196,7 @@ Value iswt(const Value &in1,
                                  in1.dims().cols(), in2.dims().cols()),
                     0, 0, "iswt", "", "numkit:iswt:InvSWTCSize");
     }
-    auto res = stem::wavelet::iswt_ad(in1.viewMatDouble(scratch), in2.viewMatDouble(scratch),
+    auto res = stem::wavelet::iswt_ad(coerce::viewMatDouble(in1, scratch), coerce::viewMatDouble(in2, scratch),
                                       loStorage.as_ref(), hiStorage.as_ref(),
                                       mapIswtQuantize(in1.type()), scratch.allocator());
     if (!res.is_ok()) throwIswtError(res.error(), in2.dims().cols(), in2.dims().rows());
@@ -261,7 +262,7 @@ Value modwt(const Value &x,
     const auto fb = internal::lookupFilterBank(wname, mr);
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> extBuf(scratch.allocator());
-    keel::ArrayRef<keel::f64> sig = x.viewDouble(scratch);
+    keel::ArrayRef<keel::f64> sig = coerce::viewDouble(x, scratch);
     if (reflection) {
         auto extRes = stem::wavelet::wextend_1d(
             sig, keel::as<keel::i64>(lenX), stem::wavelet::ExtendSide::Right,
@@ -317,7 +318,7 @@ Value imodwt(const Value &w, const Value &wnameVal, const Value &boundaryVal, ke
     const keel::usize outLen = reflection ? (n / 2u) : n;
 
     if (!w.isComplex()) {
-        auto aRes = stem::wavelet::imodwt(w.viewMatDouble(scratch), fb, scratch.allocator());
+        auto aRes = stem::wavelet::imodwt(coerce::viewMatDouble(w, scratch), fb, scratch.allocator());
         if (!aRes.is_ok()) throw Error("imodwt: failed to reconstruct MODWT", 0, 0, "imodwt", "", "numkit:imodwt:size");
         return internal::rowFromReal(keel::ArrayRef<keel::f64>(aRes->data(), outLen), w.type(), mr);
     }
@@ -325,7 +326,7 @@ Value imodwt(const Value &w, const Value &wnameVal, const Value &boundaryVal, ke
     const keel::usize total = h * n;
     keel::Array<keel::f64> wR(total, scratch.allocator());
     keel::Array<keel::f64> wI(total, scratch.allocator());
-    const auto wv = w.viewComplex(scratch);
+    const auto wv = coerce::viewComplex(w, scratch);
     keel::vmath::real(wv.data(), wR.data(), total);
     keel::vmath::imag(wv.data(), wI.data(), total);
     auto rRes = stem::wavelet::imodwt(keel::MatRef<keel::f64>(wR.as_ref(), h, n), fb, scratch.allocator());
@@ -334,7 +335,7 @@ Value imodwt(const Value &w, const Value &wnameVal, const Value &boundaryVal, ke
         throw Error("imodwt: failed to reconstruct MODWT", 0, 0, "imodwt", "", "numkit:imodwt:size");
     }
     Value y = createComplexMatrix(1u, outLen, mr);
-    keel::vmath::pack_complex(rRes->data(), iRes->data(), y.complexDataMut(), outLen);
+    keel::vmath::pack_complex(rRes->data(), iRes->data(), y.dataMut<keel::c64>(), outLen);
     return numkit::narrowDoubleToSingleIf(y, w.type() == ValueType::COMPLEX_SINGLE, mr);
 }
 
