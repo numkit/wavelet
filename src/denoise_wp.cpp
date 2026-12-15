@@ -5,6 +5,7 @@
 #include <numkit/value/datatypes.hpp>
 #include <numkit/value/value_factory.hpp>
 #include <numkit/value/cell_ops.hpp>
+#include <numkit/value/struct_ops.hpp>
 
 namespace numkit::wavelet {
 
@@ -31,8 +32,8 @@ stem::wavelet::EntropyKind parseEntropyKind(keel::StringRef type, keel::f64 para
 
 void checkWpTree(const Value &tree, const char *fn)
 {
-    if (!tree.isStruct() || !tree.hasField("nodes") || !tree.hasField("isLeaf") ||
-        !tree.hasField("wname") || !tree.hasField("depth")) {
+    if (!tree.isStruct() || !structs::hasField(tree, "nodes") || !structs::hasField(tree, "isLeaf") ||
+        !structs::hasField(tree, "wname") || !structs::hasField(tree, "depth")) {
         throw Error(keel::format("{}: T must be a wavelet packet tree struct from wpdec", fn),
                     0, 0, fn, "", keel::format("numkit:{}:invalidTree", fn));
     }
@@ -91,28 +92,28 @@ Value wpTreeToValue(const stem::wavelet::WpTree &wt,
     Value isLeaf = fromBuffer(Dims(1u, totalNodes), wt.is_leaf.as_ref(), ValueType::DOUBLE, mr);
     Value entropy = fromBuffer(Dims(1u, totalNodes), wt.entropy.as_ref(), ValueType::DOUBLE, mr);
 
-    Value t = Value::structure(mr);
-    t.setFieldAll("order", Value::scalar(2.0, mr));
-    t.setFieldAll("depth", Value::scalar(keel::as<keel::f64>(wt.depth), mr));
-    t.setFieldAll("wname", Value::fromString(wname, mr));
-    t.setFieldAll("entName", Value::fromString(entName, mr));
-    t.setFieldAll("entPar", Value::scalar(entPar, mr));
-    t.setFieldAll("isColumn", Value::logicalScalar(isCol, mr));
-    t.setFieldAll("nodes", keel::move(nodes));
-    t.setFieldAll("isLeaf", keel::move(isLeaf));
-    t.setFieldAll("entropy", keel::move(entropy));
+    Value t = structs::create(mr);
+    structs::setFieldAll(t, "order", Value::scalar(2.0, mr));
+    structs::setFieldAll(t, "depth", Value::scalar(keel::as<keel::f64>(wt.depth), mr));
+    structs::setFieldAll(t, "wname", Value::fromString(wname, mr));
+    structs::setFieldAll(t, "entName", Value::fromString(entName, mr));
+    structs::setFieldAll(t, "entPar", Value::scalar(entPar, mr));
+    structs::setFieldAll(t, "isColumn", Value::logicalScalar(isCol, mr));
+    structs::setFieldAll(t, "nodes", keel::move(nodes));
+    structs::setFieldAll(t, "isLeaf", keel::move(isLeaf));
+    structs::setFieldAll(t, "entropy", keel::move(entropy));
     return t;
 }
 
 stem::wavelet::WpTree valueToWpTree(const Value &treeVal, keel::Allocator *alloc)
 {
-    const Value &nodesVal = treeVal.field("nodes");
-    const Value &leafVal = treeVal.field("isLeaf");
-    const Value &entVal = treeVal.field("entropy");
+    const Value &nodesVal = structs::field(treeVal, "nodes");
+    const Value &leafVal = structs::field(treeVal, "isLeaf");
+    const Value &entVal = structs::field(treeVal, "entropy");
     const keel::usize nNodes = nodesVal.numel();
 
     stem::wavelet::WpTree wt(alloc);
-    wt.depth = keel::as<keel::i32>(treeVal.field("depth").toScalar());
+    wt.depth = keel::as<keel::i32>(structs::field(treeVal, "depth").toScalar());
     wt.nodes.resize(nNodes);
     wt.has_node.assign(nNodes, keel::as<keel::u8>(0u));
     wt.is_leaf = leafVal.toDoubleArray(alloc);
@@ -422,7 +423,7 @@ Value wpcoef(const Value &tree, const Value &nodeVal, keel::Allocator *mr)
     checkWpTree(tree, "wpcoef");
     const Value node = nodeVal.isUnset() ? Value::scalar(0.0, mr) : nodeVal;
     const keel::usize idx = parseWpNode(node, "wpcoef");
-    const Value &nodes = tree.field("nodes");
+    const Value &nodes = structs::field(tree, "nodes");
     if (idx >= nodes.numel() || cells::at(nodes, idx).isEmpty()) {
         throw Error(keel::format("wpcoef: node {} does not exist in tree", idx),
                     0, 0, "wpcoef", "", "numkit:wpcoef:nonexistentNode");
@@ -433,8 +434,8 @@ Value wpcoef(const Value &tree, const Value &nodeVal, keel::Allocator *mr)
 Value wprec(const Value &tree, keel::Allocator *mr)
 {
     checkWpTree(tree, "wprec");
-    const keel::String wname = tree.field("wname").toString();
-    const bool isCol = tree.hasField("isColumn") && tree.field("isColumn").toBool();
+    const keel::String wname = structs::field(tree, "wname").toString();
+    const bool isCol = structs::hasField(tree, "isColumn") && structs::field(tree, "isColumn").toBool();
     const auto fb = internal::lookupFilterBank(wname, mr);
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -454,8 +455,8 @@ void wpsplt(const Value &tree,
 {
     checkWpTree(tree, "wpsplt");
     const keel::usize idx = parseWpNode(node, "wpsplt");
-    const Value &oldNodes = tree.field("nodes");
-    const Value &oldLeaf = tree.field("isLeaf");
+    const Value &oldNodes = structs::field(tree, "nodes");
+    const Value &oldLeaf = structs::field(tree, "isLeaf");
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (idx >= oldNodes.numel() || cells::at(oldNodes, idx).isEmpty()) {
         throw Error(keel::format("wpsplt: node {} does not exist in tree", idx),
@@ -466,11 +467,11 @@ void wpsplt(const Value &tree,
                     0, 0, "wpsplt", "", "numkit:wpsplt:notTerminalNode");
     }
 
-    const keel::String wname = tree.field("wname").toString();
-    const keel::String entName = tree.hasField("entName") ? tree.field("entName").toString()
+    const keel::String wname = structs::field(tree, "wname").toString();
+    const keel::String entName = structs::hasField(tree, "entName") ? structs::field(tree, "entName").toString()
                                                           : keel::String("shannon");
-    const keel::f64 entPar = tree.hasField("entPar") ? tree.field("entPar").toScalar() : 0.0;
-    const bool isCol = tree.hasField("isColumn") && tree.field("isColumn").toBool();
+    const keel::f64 entPar = structs::hasField(tree, "entPar") ? structs::field(tree, "entPar").toScalar() : 0.0;
+    const bool isCol = structs::hasField(tree, "isColumn") && structs::field(tree, "isColumn").toBool();
     const auto entKind = parseEntropyKind(entName, entPar);
     const auto fb = internal::lookupFilterBank(wname, mr);
     const stem::wavelet::WpTree wt = valueToWpTree(tree, scratch.allocator());
@@ -492,11 +493,11 @@ void wpsplt(const Value &tree,
 void besttree(const Value &tree, keel::MutArrayRef<Value> outs, keel::Allocator *mr)
 {
     checkWpTree(tree, "besttree");
-    const keel::String wname = tree.field("wname").toString();
-    const keel::String entName = tree.hasField("entName") ? tree.field("entName").toString()
+    const keel::String wname = structs::field(tree, "wname").toString();
+    const keel::String entName = structs::hasField(tree, "entName") ? structs::field(tree, "entName").toString()
                                                           : keel::String("shannon");
-    const keel::f64 entPar = tree.hasField("entPar") ? tree.field("entPar").toScalar() : 0.0;
-    const bool isCol = tree.hasField("isColumn") && tree.field("isColumn").toBool();
+    const keel::f64 entPar = structs::hasField(tree, "entPar") ? structs::field(tree, "entPar").toScalar() : 0.0;
+    const bool isCol = structs::hasField(tree, "isColumn") && structs::field(tree, "isColumn").toBool();
 
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const stem::wavelet::WpTree wt = valueToWpTree(tree, scratch.allocator());
