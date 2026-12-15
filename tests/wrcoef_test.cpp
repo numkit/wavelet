@@ -5,6 +5,7 @@
 #include <numkit/bundle/standard_engine.hpp>
 #include <numkit/wavelet.hpp>
 #include <gtest/gtest.h>
+#include <numkit/value/subscripts.hpp>
 
 using namespace numkit;
 
@@ -67,7 +68,7 @@ TEST_F(WrcoefTest, DetailLevelZeroRejected)
     EXPECT_THROW(wavelet::wrcoef(Value::fromString("x"), c, l, Value::fromString("haar"), Value::scalar(1.0), Value(), engine.allocator()), numkit::Error);
     EXPECT_THROW(wavelet::wrcoef(Value::fromString("a"), c, l, Value::fromString("haar"), Value::scalar(-2.0), Value(), engine.allocator()), numkit::Error);
     Value aUpper = wavelet::wrcoef(Value::fromString("A"), c, l, Value::fromString("haar"), Value::scalar(3.0), Value(), engine.allocator());
-    EXPECT_DOUBLE_EQ(aUpper.elemAsDouble(0), 4.5);
+    EXPECT_DOUBLE_EQ(elemAsDouble(aUpper, 0), 4.5);
 }
 
 TEST_F(WrcoefTest, TwoFilterFormMatchesWaveletName)

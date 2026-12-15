@@ -2,6 +2,8 @@
 
 #include "wavelet_internal.hpp"
 #include <keel/core.h>
+#include <numkit/value/datatypes.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::wavelet {
 
@@ -134,17 +136,17 @@ void haart(const Value &x,
         auto hp = stem::wavelet::haart_pyramid(
             keel::MatRef<keel::c64>(x.viewComplex(scratch), colLen, ncols), lev, mr);
         if (!hp.is_ok()) throw Error("haart: pyramid failed", 0, 0, "haart", "", "numkit:haart:failed");
-        Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
+        fillOutputs(outs, 2u, [&](keel::usize idx) {
             if (idx == 0u) {
-                return Value::fromBuffer(Dims(hp->a_rows, hp->cols), hp->a.as_ref(), ValueType::COMPLEX, mr);
+                return fromBuffer(Dims(hp->a_rows, hp->cols), hp->a.as_ref(), ValueType::COMPLEX, mr);
             }
             if (lev == 1) {
-                return Value::fromBuffer(Dims(hp->detail_rows[0], hp->cols),
+                return fromBuffer(Dims(hp->detail_rows[0], hp->cols),
                                          hp->details[0].as_ref(), ValueType::COMPLEX, mr);
             }
-            return Value::cellFromGrid(1u, keel::as<keel::usize>(lev), mr,
+            return cellFromGrid(1u, keel::as<keel::usize>(lev), mr,
                                        [&](keel::usize, keel::usize c) {
-                return Value::fromBuffer(Dims(hp->detail_rows[c], hp->cols),
+                return fromBuffer(Dims(hp->detail_rows[c], hp->cols),
                                          hp->details[c].as_ref(), ValueType::COMPLEX, mr);
             });
         });
@@ -154,7 +156,7 @@ void haart(const Value &x,
     auto hp = stem::wavelet::haart_pyramid(
         keel::MatRef<keel::f64>(x.viewDouble(scratch), colLen, ncols), lev, integerMode, mr);
     if (!hp.is_ok()) throw Error("haart: pyramid failed", 0, 0, "haart", "", "numkit:haart:failed");
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
+    fillOutputs(outs, 2u, [&](keel::usize idx) {
         if (idx == 0u) {
             return internal::matFromReal(hp->a.as_ref(), hp->a_rows, hp->cols, ValueType::DOUBLE, mr);
         }
@@ -162,7 +164,7 @@ void haart(const Value &x,
             return internal::matFromReal(hp->details[0].as_ref(),
                                          hp->detail_rows[0], hp->cols, ValueType::DOUBLE, mr);
         }
-        return Value::cellFromGrid(1u, keel::as<keel::usize>(lev), mr,
+        return cellFromGrid(1u, keel::as<keel::usize>(lev), mr,
                                    [&](keel::usize, keel::usize c) {
             return internal::matFromReal(hp->details[c].as_ref(),
                                          hp->detail_rows[c], hp->cols, ValueType::DOUBLE, mr);
@@ -219,14 +221,14 @@ Value ihaart(const Value &a,
         detRefs[idx] = elem.viewMatDouble(scratch);
     };
 
-    if (isCell) d.forEachCell(validateDetail);
+    if (isCell) forEachCell(d, validateDetail);
     else        validateDetail(0u, d);
 
     if (a.isComplex()) {
         auto res = stem::wavelet::ihaart_pyramid(
             a.viewMatComplex(scratch), detRefs.as_ref(), level, mr);
         if (!res.is_ok()) throw Error("ihaart: reconstruction failed", 0, 0, "ihaart", "", "numkit:ihaart:dimMismatch");
-        return Value::fromBuffer(Dims(res->rows, res->cols), res->data.as_ref(), ValueType::COMPLEX, mr);
+        return fromBuffer(Dims(res->rows, res->cols), res->data.as_ref(), ValueType::COMPLEX, mr);
     }
 
     auto res = stem::wavelet::ihaart_pyramid(

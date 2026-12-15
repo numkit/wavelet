@@ -18,6 +18,8 @@
 #include <numkit/value/argcheck.hpp>
 #include <numkit/value/error.hpp>
 #include <numkit/value/value.hpp>
+#include <numkit/value/subscripts.hpp>
+#include <numkit/value/value_factory.hpp>
 #include <numkit/wavelet.hpp>
 
 namespace numkit::wavelet::internal {
@@ -90,7 +92,7 @@ inline void requireWaveClass(const Value &v,
             : (cls == WvClasses::AnyNumeric) ? "numeric or logical"
                                              : "numeric, logical, or char";
         throw Error(keel::format("{}: input {} ({}) must be {} (got a {} {} array).",
-                                 fn, argPos, argName, expected, v.shapeString(), mtypeName(t)),
+                                 fn, argPos, argName, expected, v.dims().toString(), mtypeName(t)),
                     0, 0, fn, "", keel::format("numkit:{}:inputType", fn));
     }
 }
@@ -170,14 +172,14 @@ inline Value vecFromReal(keel::ArrayRef<keel::f64> v,
                          ValueType target,
                          keel::Allocator *mr)
 {
-    return Value::fromBuffer(asCol ? Dims(v.size(), 1u) : Dims(1u, v.size()), v, target, mr);
+    return fromBuffer(asCol ? Dims(v.size(), 1u) : Dims(1u, v.size()), v, target, mr);
 }
 
 inline Value rowFromReal(keel::ArrayRef<keel::f64> v,
                          ValueType target,
                          keel::Allocator *mr)
 {
-    return Value::fromBuffer(Dims(1u, v.size()), v, target, mr);
+    return fromBuffer(Dims(1u, v.size()), v, target, mr);
 }
 
 inline Value matFromReal(keel::ArrayRef<keel::f64> v,
@@ -186,7 +188,7 @@ inline Value matFromReal(keel::ArrayRef<keel::f64> v,
                          ValueType target,
                          keel::Allocator *mr)
 {
-    return Value::fromBuffer(Dims(rows, cols), v, target, mr);
+    return fromBuffer(Dims(rows, cols), v, target, mr);
 }
 
 inline Value sliceContiguous(const Value &src,
@@ -198,18 +200,18 @@ inline Value sliceContiguous(const Value &src,
     const Dims outDims(rows, cols);
     const keel::usize n = rows * cols;
     if (src.type() == ValueType::COMPLEX) {
-        return Value::fromBuffer(
+        return fromBuffer(
             outDims,
             keel::ArrayRef<keel::c64>(src.complexData() + offset, n),
             ValueType::COMPLEX, mr);
     }
     if (src.type() == ValueType::COMPLEX_SINGLE) {
-        return Value::fromBuffer(
+        return fromBuffer(
             outDims,
             keel::ArrayRef<keel::c32>(src.complexSingleData() + offset, n),
             ValueType::COMPLEX_SINGLE, mr);
     }
-    return src.makeSliceView(outDims, offset, mr);
+    return makeSliceView(src, outDims, offset, mr);
 }
 
 inline keel::Array<keel::usize> readBookkeeping1D(const Value &lVal,

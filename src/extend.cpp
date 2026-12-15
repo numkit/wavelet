@@ -1,6 +1,7 @@
 // Wavelet boundary extraction (wkeep) and extension (wextend).
 
 #include "wavelet_internal.hpp"
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::wavelet {
 
@@ -91,7 +92,7 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
 {
     internal::requireWaveClass(x, "wkeep", "X", 1, internal::WvClasses::AnyWithChar, true);
     if (x.dims().ndim() > 2u) {
-        throw Error(keel::format("wkeep: X must be a vector or a 2-D matrix (got a {} array).", x.shapeString()),
+        throw Error(keel::format("wkeep: X must be a vector or a 2-D matrix (got a {} array).", x.dims().toString()),
                     0, 0, "wkeep", "", "numkit:wkeep:inputType");
     }
     if (len.isText()) {
@@ -158,19 +159,19 @@ Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator 
                 keel::MatRef<keel::c64>(x.viewComplex(scratch), rows, cols), firstR, firstC,
                 keel::MutMatRef<keel::c64>(sub.as_mut_ref(), outR, outC));
             return numkit::narrowDoubleToSingleIf(
-                Value::fromBuffer(Dims(outR, outC), sub.as_ref(), ValueType::COMPLEX, mr),
+                fromBuffer(Dims(outR, outC), sub.as_ref(), ValueType::COMPLEX, mr),
                 x.type() == ValueType::COMPLEX_SINGLE, mr);
         }
         keel::Array<keel::f64> sub(outR * outC, scratch.allocator());
         stem::wavelet::wkeep_2d_submatrix<keel::f64>(
             keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols), firstR, firstC,
             keel::MutMatRef<keel::f64>(sub.as_mut_ref(), outR, outC));
-        return Value::fromBuffer(Dims(outR, outC), sub.as_ref(), x.type(), mr);
+        return fromBuffer(Dims(outR, outC), sub.as_ref(), x.type(), mr);
     }
 
     if (len.numel() != 1u) {
         throw Error(keel::format("wkeep: input 2 (L) must be a scalar length or a [R C] pair (got a {} array).",
-                                 len.shapeString()),
+                                 len.dims().toString()),
                     0, 0, "wkeep", "", "numkit:wkeep:inputType");
     }
     const keel::f64 nD = len.viewDouble(scratch)[0];
@@ -255,7 +256,7 @@ Value wextend(const Value &type,
     internal::requireWaveClass(x, "wextend", "X", 3, internal::WvClasses::IntWavelet, true);
     if (x.dims().ndim() > 2u) {
         throw Error(keel::format("wextend: X must be a vector or a 2-D matrix (got a {} array).",
-                                 x.shapeString()),
+                                 x.dims().toString()),
                     0, 0, "wextend", "", "numkit:wextend:inputType");
     }
 
@@ -292,13 +293,13 @@ Value wextend(const Value &type,
                                                  modeEnum, scratch.allocator());
             internal::outVecShape(col, ext->size(), outR, outC);
             return numkit::narrowDoubleToSingleIf(
-                Value::fromBuffer(Dims(outR, outC), ext->as_ref(), ValueType::COMPLEX, mr),
+                fromBuffer(Dims(outR, outC), ext->as_ref(), ValueType::COMPLEX, mr),
                 x.type() == ValueType::COMPLEX_SINGLE, mr);
         }
         auto ext = stem::wavelet::wextend_1d(x.viewDouble(scratch), lfRows, sideEnum,
                                              modeEnum, scratch.allocator());
         internal::outVecShape(col, ext->size(), outR, outC);
-        return Value::fromBuffer(Dims(outR, outC), ext->as_ref(), x.type(), mr);
+        return fromBuffer(Dims(outR, outC), ext->as_ref(), x.type(), mr);
     }
 
     const bool doExtR = extRows && (sideRows != 'n');
@@ -311,14 +312,14 @@ Value wextend(const Value &type,
             doExtR ? lfRows : 0, doExtC ? lfCols : 0, doExtR, doExtC,
             sideREnum, sideCEnum, modeEnum, scratch.allocator());
         return numkit::narrowDoubleToSingleIf(
-            Value::fromBuffer(Dims(ext->rows, ext->cols), ext->data.as_ref(), ValueType::COMPLEX, mr),
+            fromBuffer(Dims(ext->rows, ext->cols), ext->data.as_ref(), ValueType::COMPLEX, mr),
             x.type() == ValueType::COMPLEX_SINGLE, mr);
     }
     auto ext = stem::wavelet::wextend_2d(
         keel::MatRef<keel::f64>(x.viewDouble(scratch), rows, cols),
         doExtR ? lfRows : 0, doExtC ? lfCols : 0, doExtR, doExtC,
         sideREnum, sideCEnum, modeEnum, scratch.allocator());
-    return Value::fromBuffer(Dims(ext->rows, ext->cols), ext->data.as_ref(), x.type(), mr);
+    return fromBuffer(Dims(ext->rows, ext->cols), ext->data.as_ref(), x.type(), mr);
 }
 
 } // namespace numkit::wavelet

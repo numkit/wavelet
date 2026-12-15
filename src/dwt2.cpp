@@ -2,6 +2,7 @@
 
 #include "wavelet_internal.hpp"
 #include <keel/core.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::wavelet {
 
@@ -118,7 +119,7 @@ void dwt2(const Value &x,
     const keel::usize rows = x.dims().rows();
     const keel::usize cols = x.dims().cols();
     if (rows == 0u || cols == 0u) {
-        Value::fillOutputs(outs, 4u, [&](keel::usize) { return Value::matrix(0u, 0u, ValueType::DOUBLE, mr); });
+        fillOutputs(outs, 4u, [&](keel::usize) { return Value::matrix(0u, 0u, ValueType::DOUBLE, mr); });
         return;
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -129,7 +130,7 @@ void dwt2(const Value &x,
     const keel::ArrayRef<keel::f64> bands[4] = {
         res->ca.as_ref(), res->ch.as_ref(), res->cv.as_ref(), res->cd.as_ref()
     };
-    Value::fillOutputs(outs, 4u, [&](keel::usize idx) {
+    fillOutputs(outs, 4u, [&](keel::usize idx) {
         return internal::matFromReal(bands[idx], res->rows, res->cols, ValueType::DOUBLE, mr);
     });
 }
@@ -239,7 +240,7 @@ Value idwt2(const Value &ca,
         if (!res.is_ok()) {
             throw Error("idwt2: failed to reconstruct 2-D DWT", 0, 0, "idwt2", "", "numkit:idwt2:size");
         }
-        return Value::fromBuffer(Dims(res->rows, res->cols), res->data.as_ref(), ValueType::COMPLEX, mr);
+        return fromBuffer(Dims(res->rows, res->cols), res->data.as_ref(), ValueType::COMPLEX, mr);
     }
 
     auto bandD = [&](const Value &v) {
@@ -292,7 +293,7 @@ void wavedec2(const Value &x,
         Value s = Value::matrix(r, 2u, ValueType::DOUBLE, mr);
         s.doubleDataMut()[r - 1u] = keel::as<keel::f64>(rows);
         s.doubleDataMut()[2u * r - 1u] = keel::as<keel::f64>(cols);
-        Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
+        fillOutputs(outs, 2u, [&](keel::usize idx) {
             return (idx == 0u) ? Value::matrix(1u, 0u, ValueType::DOUBLE, mr) : s;
         });
         return;
@@ -305,7 +306,7 @@ void wavedec2(const Value &x,
         throw Error("wavedec2: failed to decompose 2-D signal",
                     0, 0, "wavedec2", "", "numkit:wavedec2:failed");
     }
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
+    fillOutputs(outs, 2u, [&](keel::usize idx) {
         if (idx == 0u) return internal::rowFromReal(rRes->c.as_ref(), ValueType::DOUBLE, mr);
         const keel::usize r = rRes->s_rows.size();
         Value s = Value::matrix(r, 2u, ValueType::DOUBLE, mr);
@@ -412,7 +413,7 @@ void detcoef2(const Value &typeVal,
             stem::wavelet::Detail2D::Vertical,
             stem::wavelet::Detail2D::Diagonal,
         };
-        Value::fillOutputs(outs, 3u, [&](keel::usize idx) {
+        fillOutputs(outs, 3u, [&](keel::usize idx) {
             return detcoef2Extract(kinds[idx], c, bk, level, mr);
         });
         return;

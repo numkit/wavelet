@@ -4,6 +4,7 @@
 
 #include <keel/number.h>
 #include <keel/core.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::wavelet {
 
@@ -58,7 +59,7 @@ void emitShapeGridReal(const char *fn,
         keel::discard(kernel(lb, ub, keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), n),
                      keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
+    fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
 
 } // namespace
@@ -88,7 +89,7 @@ Value meyeraux(const Value &x, keel::Allocator *mr)
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     keel::Array<keel::f64> tmp(x.numel(), scratch.allocator());
     keel::discard(stem::wavelet::meyeraux(x.viewDouble(scratch), tmp.as_mut_ref()));
-    return Value::fromBuffer(x.dims(), tmp.as_ref(), x.type(), mr);
+    return fromBuffer(x.dims(), tmp.as_ref(), x.type(), mr);
 }
 
 void shanwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
@@ -113,7 +114,7 @@ void shanwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
         keel::discard(stem::wavelet::shanwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
                                       keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
+    fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
 
 void cmorwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
@@ -138,7 +139,7 @@ void cmorwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
         keel::discard(stem::wavelet::cmorwavf(lb, ub, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
                                       keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
+    fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
 
 void fbspwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
@@ -165,7 +166,7 @@ void fbspwavf(const Value &lbVal, const Value &ubVal, const Value &nVal,
         keel::discard(stem::wavelet::fbspwavf(lb, ub, m, fb, fc, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
                                       keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
+    fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
 
 void gauswavf(const Value &lbVal, const Value &ubVal, const Value &nVal, const Value &pVal,
@@ -183,7 +184,7 @@ void gauswavf(const Value &lbVal, const Value &ubVal, const Value &nVal, const V
         keel::discard(stem::wavelet::gauswavf(lb, ub, p, keel::MutArrayRef<keel::f64>(pv.doubleDataMut(), n),
                                       keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n)));
     }
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
+    fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
 
 void cgauwavf(const Value &lbVal, const Value &ubVal, const Value &nVal, const Value &pVal,
@@ -201,7 +202,7 @@ void cgauwavf(const Value &lbVal, const Value &ubVal, const Value &nVal, const V
         keel::discard(stem::wavelet::cgauwavf(lb, ub, p, keel::MutArrayRef<keel::c64>(pv.complexDataMut(), n),
                                       keel::MutArrayRef<keel::f64>(xv.doubleDataMut(), n), mr));
     }
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
+    fillOutputs(outs, 2u, [&](keel::usize idx) { return (idx == 0u) ? pv : xv; });
 }
 
 void centfrq(const Value &wnameVal, const Value &iterVal, const Value &flagVal,
@@ -238,10 +239,10 @@ void centfrq(const Value &wnameVal, const Value &iterVal, const Value &flagVal,
     Value recfreq = Value::matrix(0u, 0u, ValueType::DOUBLE, mr);
     if (withRecfreq) {
         recfreq = r.is_complex
-            ? Value::fromBuffer(Dims(1u, r.recfreq_cplx.size()), r.recfreq_cplx.as_ref(), ValueType::COMPLEX, mr)
+            ? fromBuffer(Dims(1u, r.recfreq_cplx.size()), r.recfreq_cplx.as_ref(), ValueType::COMPLEX, mr)
             : internal::rowFromReal(r.recfreq_real.as_ref(), ValueType::DOUBLE, mr);
     }
-    Value::fillOutputs(outs, 3u, [&](keel::usize idx) {
+    fillOutputs(outs, 3u, [&](keel::usize idx) {
         if (idx == 0u) return Value::scalar(r.freq, mr);
         if (idx == 1u) return internal::rowFromReal(r.xval.as_ref(), ValueType::DOUBLE, mr);
         return recfreq;
@@ -279,7 +280,7 @@ Value scal2frq(const Value &a, const Value &wnameVal, const Value &deltaVal, kee
         throw Error("scal2frq: all scales in A must be finite and positive",
                     0, 0, "scal2frq", "", "numkit:scal2frq:invalidScales");
     }
-    return Value::fromBuffer(dm, sRes->as_ref(), a.type(), mr);
+    return fromBuffer(dm, sRes->as_ref(), a.type(), mr);
 }
 
 void cwt(const Value &x,
@@ -370,10 +371,10 @@ void cwt(const Value &x,
         throw Error("cwt: failed to compute continuous wavelet transform", 0, 0, "cwt", "", "numkit:cwt:failed");
     }
     const ValueType outType = (x.type() == ValueType::SINGLE) ? ValueType::SINGLE : ValueType::DOUBLE;
-    Value::fillOutputs(outs, 3u, [&](keel::usize idx) {
-        if (idx == 0u) return Value::fromBuffer(Dims(rRes->num_scales, rRes->num_samples), rRes->cfs.as_ref(), ValueType::COMPLEX, mr);
-        if (idx == 1u) return Value::fromBuffer(Dims(rRes->num_scales, 1u), rRes->freqs.as_ref(), outType, mr);
-        return Value::fromBuffer(Dims(rRes->num_samples, 1u), rRes->coi.as_ref(), outType, mr);
+    fillOutputs(outs, 3u, [&](keel::usize idx) {
+        if (idx == 0u) return fromBuffer(Dims(rRes->num_scales, rRes->num_samples), rRes->cfs.as_ref(), ValueType::COMPLEX, mr);
+        if (idx == 1u) return fromBuffer(Dims(rRes->num_scales, 1u), rRes->freqs.as_ref(), outType, mr);
+        return fromBuffer(Dims(rRes->num_samples, 1u), rRes->coi.as_ref(), outType, mr);
     });
 }
 

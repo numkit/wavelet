@@ -1,6 +1,8 @@
 // 1-D DWT, IDWT, and multilevel 1-D decomposition/reconstruction.
 
 #include "wavelet_internal.hpp"
+#include <numkit/value/datatypes.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::wavelet {
 
@@ -21,7 +23,7 @@ void dwtWithFilters(const Value &x,
     if (x.numel() == 0u) {
         const keel::usize er = isCol ? 0u : 1u;
         const keel::usize ec = isCol ? 1u : 0u;
-        Value::fillOutputs(outs, 2u, [&](keel::usize) { return Value::matrix(er, ec, ValueType::DOUBLE, mr); });
+        fillOutputs(outs, 2u, [&](keel::usize) { return Value::matrix(er, ec, ValueType::DOUBLE, mr); });
         return;
     }
     keel::ArenaTemp scratch = keel::get_scratch(mr);
@@ -30,7 +32,7 @@ void dwtWithFilters(const Value &x,
         throw Error("dwt: filter length < 2 or Lo_D/Hi_D length mismatch",
                     0, 0, "dwt", "", "numkit:dwt:filt");
     }
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
+    fillOutputs(outs, 2u, [&](keel::usize idx) {
         return internal::vecFromReal(idx == 0u ? res->ca.as_ref() : res->cd.as_ref(),
                                      isCol, ValueType::DOUBLE, mr);
     });
@@ -214,7 +216,7 @@ void wavedec(const Value &x,
     const keel::usize lenX = x.numel();
     if (lenX == 0u) {
         const keel::usize lLen = keel::as<keel::usize>(level) + 2u;
-        Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
+        fillOutputs(outs, 2u, [&](keel::usize idx) {
             if (idx == 0u) return Value::matrix(isCol ? 0u : 1u, isCol ? 1u : 0u, ValueType::DOUBLE, mr);
             return Value::matrix(isCol ? lLen : 1u, isCol ? 1u : lLen, ValueType::DOUBLE, mr);
         });
@@ -225,9 +227,9 @@ void wavedec(const Value &x,
     if (!res.is_ok()) {
         throw Error("wavedec: failed to decompose signal", 0, 0, "wavedec", "", "numkit:wavedec:failed");
     }
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
+    fillOutputs(outs, 2u, [&](keel::usize idx) {
         if (idx == 0u) return internal::vecFromReal(res->c.as_ref(), isCol, ValueType::DOUBLE, mr);
-        return Value::fromVector(res->l.as_ref(), /*asRow=*/!isCol, ValueType::DOUBLE, mr);
+        return fromVector(res->l.as_ref(), /*asRow=*/!isCol, ValueType::DOUBLE, mr);
     });
 }
 
@@ -342,7 +344,7 @@ void detcoef(const Value &c,
         keel::ArenaTemp scratch = keel::get_scratch(mr);
         const auto lv = levels.viewDouble(scratch);
         if (!outs.empty()) {
-            outs[0] = Value::cellFromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
+            outs[0] = cellFromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
                 const keel::i32 lev = argcheck::expectedPositiveInteger(lv[col], 3, "level", "detcoef");
                 return detcoefSingle(c, l, lev, isCol, mr);
             });
@@ -359,7 +361,7 @@ void detcoef(const Value &c,
         const keel::i64 maxLev = keel::as<keel::i64>(l.numel()) - 2;
         const keel::usize nCols = keel::as<keel::usize>(keel::max<keel::i64>(0, maxLev));
         if (!outs.empty()) {
-            outs[0] = Value::cellFromGrid(1u, nCols, mr, [&](keel::usize, keel::usize col) {
+            outs[0] = cellFromGrid(1u, nCols, mr, [&](keel::usize, keel::usize col) {
                 return detcoefSingle(c, l, keel::as<keel::i32>(col + 1u), isCol, mr);
             });
         }
@@ -380,12 +382,12 @@ void detcoef(const Value &c,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     const auto lv = levels.viewDouble(scratch);
     if (outs.size() >= 2u) {
-        Value::fillOutputs(outs, lv.size(), [&](keel::usize idx) {
+        fillOutputs(outs, lv.size(), [&](keel::usize idx) {
             const keel::i32 lev = argcheck::expectedPositiveInteger(lv[idx], 3, "level", "detcoef");
             return detcoefSingle(c, l, lev, isCol, mr);
         });
     } else if (!outs.empty()) {
-        outs[0] = Value::cellFromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
+        outs[0] = cellFromGrid(1u, lv.size(), mr, [&](keel::usize, keel::usize col) {
             const keel::i32 lev = argcheck::expectedPositiveInteger(lv[col], 3, "level", "detcoef");
             return detcoefSingle(c, l, lev, isCol, mr);
         });
@@ -406,7 +408,7 @@ void wenergy(const Value &c,
     keel::Array<keel::f64> ed(nLev, 0.0, mr);
     const auto eaRes = stem::wavelet::wenergy(c.viewDouble(scratch), lv.as_ref(), ed.as_mut_ref());
     const keel::f64 ea = eaRes.is_ok() ? *eaRes : 0.0;
-    Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
+    fillOutputs(outs, 2u, [&](keel::usize idx) {
         return (idx == 0u) ? Value::scalar(ea, mr)
                            : internal::rowFromReal(ed.as_ref(), ValueType::DOUBLE, mr);
     });

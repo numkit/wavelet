@@ -2,6 +2,8 @@
 
 #include "wavelet_internal.hpp"
 #include <keel/core.h>
+#include <numkit/value/datatypes.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::wavelet {
 
@@ -80,13 +82,13 @@ Value wpTreeToValue(const stem::wavelet::WpTree &wt,
                     keel::Allocator *mr)
 {
     const keel::usize totalNodes = wt.nodes.size();
-    Value nodes = Value::cellFromGrid(1u, totalNodes, mr, [&](keel::usize, keel::usize k) {
+    Value nodes = cellFromGrid(1u, totalNodes, mr, [&](keel::usize, keel::usize k) {
         if (wt.has_node[k] == 0u) return Value();
         const Dims dims = isCol ? Dims(wt.nodes[k].size(), 1u) : Dims(1u, wt.nodes[k].size());
-        return Value::fromBuffer(dims, wt.nodes[k].as_ref(), ValueType::DOUBLE, mr);
+        return fromBuffer(dims, wt.nodes[k].as_ref(), ValueType::DOUBLE, mr);
     });
-    Value isLeaf = Value::fromBuffer(Dims(1u, totalNodes), wt.is_leaf.as_ref(), ValueType::DOUBLE, mr);
-    Value entropy = Value::fromBuffer(Dims(1u, totalNodes), wt.entropy.as_ref(), ValueType::DOUBLE, mr);
+    Value isLeaf = fromBuffer(Dims(1u, totalNodes), wt.is_leaf.as_ref(), ValueType::DOUBLE, mr);
+    Value entropy = fromBuffer(Dims(1u, totalNodes), wt.entropy.as_ref(), ValueType::DOUBLE, mr);
 
     Value t = Value::structure(mr);
     t.setFieldAll("order", Value::scalar(2.0, mr));
@@ -115,7 +117,7 @@ stem::wavelet::WpTree valueToWpTree(const Value &treeVal, keel::Allocator *alloc
     wt.is_leaf = leafVal.toDoubleArray(alloc);
     wt.entropy = entVal.toDoubleArray(alloc);
 
-    nodesVal.forEachCell([&](keel::usize idx, const Value &elem) {
+    forEachCell(nodesVal, [&](keel::usize idx, const Value &elem) {
         if (!elem.isEmpty()) {
             wt.nodes[idx] = elem.toDoubleArray(alloc);
             wt.has_node[idx] = keel::as<keel::u8>(1u);
@@ -162,11 +164,11 @@ Value wthresh(const Value &x, const Value &sorhVal, const Value &t, keel::Alloca
         keel::Array<keel::c64> out(x.numel(), scratch.allocator());
         keel::discard(stem::wavelet::threshold_complex(x.viewComplex(scratch), tv, hard, out.as_mut_ref()));
         return numkit::narrowDoubleToSingleIf(
-            Value::fromBuffer(dims, out.as_ref(), ValueType::COMPLEX, mr), wantSingle, mr);
+            fromBuffer(dims, out.as_ref(), ValueType::COMPLEX, mr), wantSingle, mr);
     }
     keel::Array<keel::f64> out(x.numel(), scratch.allocator());
     keel::discard(stem::wavelet::threshold_real(x.viewDouble(scratch), tv, hard, out.as_mut_ref()));
-    return Value::fromBuffer(dims, out.as_ref(), wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
+    return fromBuffer(dims, out.as_ref(), wantSingle ? ValueType::SINGLE : ValueType::DOUBLE, mr);
 }
 
 Value wentropy(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
@@ -231,7 +233,7 @@ Value wentropy(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
         throw Error("wentropy: invalid input or parameter for MODWT entropy",
                     0, 0, "wentropy", "", "numkit:wentropy:invalidInput");
     }
-    return Value::fromBuffer(Dims(res->size(), 1u), res->as_ref(), ValueType::DOUBLE, mr);
+    return fromBuffer(Dims(res->size(), 1u), res->as_ref(), ValueType::DOUBLE, mr);
 }
 
 void ddencmp(const Value &optVal,
@@ -277,7 +279,7 @@ void ddencmp(const Value &optVal,
             Value::scalar(1.0, mr),
             Value::fromString(isDen ? "sure" : "shannon", mr),
         };
-        Value::fillOutputs(outs, 4u, [&](keel::usize idx) { return res[idx]; });
+        fillOutputs(outs, 4u, [&](keel::usize idx) { return res[idx]; });
         return;
     }
 
@@ -287,7 +289,7 @@ void ddencmp(const Value &optVal,
         Value::fromString(isDen ? "s" : "h", mr),
         Value::scalar(1.0, mr),
     };
-    Value::fillOutputs(outs, 3u, [&](keel::usize idx) { return res[idx]; });
+    fillOutputs(outs, 3u, [&](keel::usize idx) { return res[idx]; });
 }
 
 Value wnoisest(const Value &c, const Value &l, const Value &s, keel::Allocator *mr)
@@ -297,7 +299,7 @@ Value wnoisest(const Value &c, const Value &l, const Value &s, keel::Allocator *
         if (c.isCell()) {
             Value out = Value::matrix(1u, c.numel(), ValueType::DOUBLE, mr);
             keel::f64 *dst = out.doubleDataMut();
-            c.forEachCell([&](keel::usize idx, const Value &elem) {
+            forEachCell(c, [&](keel::usize idx, const Value &elem) {
                 auto sig = stem::wavelet::noise_sigma_mad(elem.viewDouble(scratch), scratch.allocator());
                 dst[idx] = sig.is_ok() ? *sig : 0.0;
             });
@@ -381,11 +383,11 @@ Value wdenoise(const Value &x, keel::ArrayRef<Value> opts, keel::Allocator *mr)
         return internal::matFromReal(res->data.as_ref(), res->rows, res->cols, ValueType::DOUBLE, mr);
     }
     if (x.numel() < 2u) {
-        return Value::fromBuffer(x.dims(), x.viewDouble(scratch), ValueType::DOUBLE, mr);
+        return fromBuffer(x.dims(), x.viewDouble(scratch), ValueType::DOUBLE, mr);
     }
     auto res = stem::wavelet::denoise_wavelet(x.viewDouble(scratch), fb, dOpts, mr);
     if (!res.is_ok()) throw Error("wdenoise: failed to denoise signal", 0, 0, "wdenoise", "", "numkit:wdenoise:failed");
-    return Value::fromBuffer(x.dims(), res->as_ref(), ValueType::DOUBLE, mr);
+    return fromBuffer(x.dims(), res->as_ref(), ValueType::DOUBLE, mr);
 }
 
 Value wpdec(const Value &x,
@@ -441,7 +443,7 @@ Value wprec(const Value &tree, keel::Allocator *mr)
         throw Error("wprec: failed to reconstruct signal", 0, 0, "wprec", "", "numkit:wprec:invalidTree");
     }
     const Dims outDims = isCol ? Dims(recRes->size(), 1u) : Dims(1u, recRes->size());
-    return Value::fromBuffer(outDims, recRes->as_ref(), ValueType::DOUBLE, mr);
+    return fromBuffer(outDims, recRes->as_ref(), ValueType::DOUBLE, mr);
 }
 
 void wpsplt(const Value &tree,
@@ -479,9 +481,9 @@ void wpsplt(const Value &tree,
     Value outTree = wpTreeToValue(res->tree, wname, entName, entPar, isCol, mr);
     const Dims caDims = isCol ? Dims(res->ca.size(), 1u) : Dims(1u, res->ca.size());
     const Dims cdDims = isCol ? Dims(res->cd.size(), 1u) : Dims(1u, res->cd.size());
-    Value outCa = Value::fromBuffer(caDims, res->ca.as_ref(), ValueType::DOUBLE, mr);
-    Value outCd = Value::fromBuffer(cdDims, res->cd.as_ref(), ValueType::DOUBLE, mr);
-    Value::fillOutputs(outs, 3u, [&](keel::usize k) {
+    Value outCa = fromBuffer(caDims, res->ca.as_ref(), ValueType::DOUBLE, mr);
+    Value outCd = fromBuffer(cdDims, res->cd.as_ref(), ValueType::DOUBLE, mr);
+    fillOutputs(outs, 3u, [&](keel::usize k) {
         return (k == 0u) ? outTree : ((k == 1u) ? outCa : outCd);
     });
 }
@@ -502,9 +504,9 @@ void besttree(const Value &tree, keel::MutArrayRef<Value> outs, keel::Allocator 
         throw Error("besttree: failed to prune wavelet packet tree", 0, 0, "besttree", "", "numkit:besttree:invalidTree");
     }
     Value outTree = wpTreeToValue(res->tree, wname, entName, entPar, isCol, mr);
-    Value entCol = Value::fromBuffer(Dims(res->active_entropy.size(), 1u),
+    Value entCol = fromBuffer(Dims(res->active_entropy.size(), 1u),
                                      res->active_entropy.as_ref(), ValueType::DOUBLE, mr);
-    Value::fillOutputs(outs, 2u, [&](keel::usize k) { return (k == 0u) ? outTree : entCol; });
+    fillOutputs(outs, 2u, [&](keel::usize k) { return (k == 0u) ? outTree : entCol; });
 }
 
 } // namespace numkit::wavelet

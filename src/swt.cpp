@@ -3,6 +3,7 @@
 #include "wavelet_internal.hpp"
 
 #include <keel/vmath.h>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::wavelet {
 
@@ -102,7 +103,7 @@ void swt(const Value &x,
     keel::ArenaTemp scratch = keel::get_scratch(mr);
     if (outs.size() >= 2u) {
         if (lenX == 0u) {
-            Value::fillOutputs(outs, 2u, [&](keel::usize) {
+            fillOutputs(outs, 2u, [&](keel::usize) {
                 return Value::matrix(keel::as<keel::usize>(lev), 0u, ValueType::DOUBLE, mr);
             });
             return;
@@ -110,7 +111,7 @@ void swt(const Value &x,
         auto res = stem::wavelet::swt_ad(x.viewDouble(scratch), lev, loStorage.as_ref(),
                                          hiStorage.as_ref(), mr);
         if (!res.is_ok()) throw Error("swt: signal length must be divisible by 2^n", 0, 0, "swt", "", "numkit:swt:size");
-        Value::fillOutputs(outs, 2u, [&](keel::usize idx) {
+        fillOutputs(outs, 2u, [&](keel::usize idx) {
             return internal::matFromReal(idx == 0u ? res->swa.as_ref() : res->swd.as_ref(),
                                          res->levels, res->length, ValueType::DOUBLE, mr);
         });
@@ -280,7 +281,7 @@ Value imodwt(const Value &w, const Value &wnameVal, const Value &boundaryVal, ke
     const keel::usize h = w.dims().rows();
     const keel::usize n = w.dims().cols();
     if (h < 2u || n < 2u) {
-        throw Error(keel::format("imodwt: W must be at least 2-by-2 (got a {} array).", w.shapeString()),
+        throw Error(keel::format("imodwt: W must be at least 2-by-2 (got a {} array).", w.dims().toString()),
                     0, 0, "imodwt", "", "numkit:imodwt:size");
     }
     keel::String wname("sym4");
@@ -332,7 +333,7 @@ Value imodwt(const Value &w, const Value &wnameVal, const Value &boundaryVal, ke
     if (!rRes.is_ok() || !iRes.is_ok()) {
         throw Error("imodwt: failed to reconstruct MODWT", 0, 0, "imodwt", "", "numkit:imodwt:size");
     }
-    Value y = Value::complexMatrix(1u, outLen, mr);
+    Value y = createComplexMatrix(1u, outLen, mr);
     keel::vmath::pack_complex(rRes->data(), iRes->data(), y.complexDataMut(), outLen);
     return numkit::narrowDoubleToSingleIf(y, w.type() == ValueType::COMPLEX_SINGLE, mr);
 }

@@ -2,6 +2,8 @@
 
 #include "wavelet_internal.hpp"
 #include <keel/core.h>
+#include <numkit/value/tensor_ops.hpp>
+#include <numkit/value/value_factory.hpp>
 
 namespace numkit::wavelet {
 
@@ -60,7 +62,7 @@ void wfilters(const Value &wname,
             internal::rowFromReal(fb.lo_r.as_ref(), ValueType::DOUBLE, mr),
             internal::rowFromReal(fb.hi_r.as_ref(), ValueType::DOUBLE, mr),
         };
-        Value::fillOutputs(outs, 4u, [&](keel::usize idx) { return rows[idx]; });
+        fillOutputs(outs, 4u, [&](keel::usize idx) { return rows[idx]; });
         return;
     }
 
@@ -84,7 +86,7 @@ void wfilters(const Value &wname,
         outs[0] = pair[0];
         outs[1] = pair[1];
     } else if (!outs.empty()) {
-        outs[0] = Value::vertcat(pair, 2u, mr);
+        outs[0] = vertcat(keel::ArrayRef<Value>(pair, 2u), mr);
     }
 }
 
@@ -110,7 +112,7 @@ void orthfilt(const Value &w,
         internal::vecFromReal(fb.lo_r.as_ref(), isCol, ValueType::DOUBLE, mr),
         internal::vecFromReal(fb.hi_r.as_ref(), isCol, ValueType::DOUBLE, mr),
     };
-    Value::fillOutputs(outs, 4u, [&](keel::usize idx) { return quad[idx]; });
+    fillOutputs(outs, 4u, [&](keel::usize idx) { return quad[idx]; });
 }
 
 Value qmf(const Value &x, const Value &p, keel::Allocator *mr)
@@ -145,7 +147,7 @@ Value wrev(const Value &x, keel::Allocator *mr)
         }
         return Value::matrix(rows, cols, x.type(), mr);
     }
-    return x.flip(0, mr);
+    return flip(x, 0, mr);
 }
 
 Value dbwavf(const Value &wname, keel::Allocator *mr)
