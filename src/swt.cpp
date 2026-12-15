@@ -336,7 +336,7 @@ Value imodwt(const Value &w, const Value &wnameVal, const Value &boundaryVal, ke
     }
     Value y = createComplexMatrix(1u, outLen, mr);
     keel::vmath::pack_complex(rRes->data(), iRes->data(), y.dataMut<keel::c64>(), outLen);
-    return numkit::narrowDoubleToSingleIf(y, w.type() == ValueType::COMPLEX_SINGLE, mr);
+    return numkit::coerce::narrowDoubleToSingleIf(y, w.type() == ValueType::COMPLEX_SINGLE, mr);
 }
 
 } // namespace numkit::wavelet
