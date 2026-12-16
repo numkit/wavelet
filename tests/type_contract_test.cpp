@@ -9,7 +9,7 @@
 // Reference: MATLAB R2025b, build/probe41..53 (≈340 mirrored probes).
 
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/core/engine.hpp>
+#include <numkit/engine/engine.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
 

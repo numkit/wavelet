@@ -6,7 +6,7 @@
 // vs MATLAB R2025b. Fixes bugs/wavelet/wavedec2-family.md.
 
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/core/engine.hpp>
+#include <numkit/engine/engine.hpp>
 #include <gtest/gtest.h>
 
 class Wavedec2Test : public ::testing::Test {

@@ -9,7 +9,7 @@
 // Fixes bugs/wavelet/dwt-biorthogonal.md.
 
 #include <numkit/bundle/standard_engine.hpp>
-#include <numkit/core/engine.hpp>
+#include <numkit/engine/engine.hpp>
 #include <gtest/gtest.h>
 
 class BiorfiltTest : public ::testing::Test {
