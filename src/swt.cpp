@@ -33,7 +33,7 @@ stem::wavelet::IswtQuantize mapIswtQuantize(ValueType vt) noexcept
     return (idx != keel::kInvalidIndex) ? kTable[idx].q : stem::wavelet::IswtQuantize::F64;
 }
 
-keel::Array<keel::f64> extractSwtFilterVec(const Value &v, const char *fn)
+keel::Array<keel::f64> extractSwtFilterVec(const Value &v, keel::StringRef fn)
 {
     if (!v.isNumeric() || v.isEmpty() || v.isComplex() || !v.dims().isVector()) {
         throw Error(keel::format("{}: expected real numeric filter vector", fn),

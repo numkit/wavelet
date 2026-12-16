@@ -27,8 +27,8 @@ Value familyScalingFilter(const Value &wnameVal,
     const keel::String name = internal::parseWaveletNameArg(wnameVal, fn);
     const bool ok = name.starts_with(prefix) || (allowHaar && name == "haar");
     if (!ok) {
-        const char *expected = allowHaar ? "'haar' or 'dbN'"
-                                         : (prefix == "coif" ? "'coifK'" : "'symN'");
+        const keel::StringRef expected = allowHaar ? "'haar' or 'dbN'"
+                                                   : (prefix == "coif" ? "'coifK'" : "'symN'");
         throw Error(keel::format("{}: name must be {} (got '{}')", fn, expected, name),
                     0, 0, fn, "", keel::format("numkit:{}:name", fn));
     }

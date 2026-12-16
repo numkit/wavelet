@@ -8,7 +8,7 @@ namespace numkit::wavelet {
 
 namespace {
 
-constexpr const char *kExtendModes[] = {
+constexpr keel::StringRef kExtendModes[] = {
     "sym", "symh", "symw", "asym", "asymh", "asymw", "sp0", "sp1", "spd", "per", "zpd", "ppd"
 };
 
@@ -225,8 +225,8 @@ Value wextend(const Value &type,
         throw Error("wextend: mode must be a character vector", 0, 0, "wextend", "", "numkit:wextend:mode");
     }
     const keel::String mode = internal::lowerCopy(modeVal.toString());
-    if (!keel::any_of(keel::ArrayRef<const char *>(kExtendModes),
-                      [&](const char *m) { return mode == m; })) {
+    if (!keel::any_of(keel::ArrayRef<keel::StringRef>(kExtendModes),
+                      [&](keel::StringRef m) { return mode == m; })) {
         throw Error(keel::format("wextend: unsupported mode '{}'", mode),
                     0, 0, "wextend", "", "numkit:wextend:mode");
     }

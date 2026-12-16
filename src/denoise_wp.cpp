@@ -31,7 +31,7 @@ stem::wavelet::EntropyKind parseEntropyKind(keel::StringRef type, keel::f64 para
                 0, 0, "wentropy", "", "numkit:wentropy:type");
 }
 
-void checkWpTree(const Value &tree, const char *fn)
+void checkWpTree(const Value &tree, keel::StringRef fn)
 {
     if (!tree.isStruct() || !structs::hasField(tree, "nodes") || !structs::hasField(tree, "isLeaf") ||
         !structs::hasField(tree, "wname") || !structs::hasField(tree, "depth")) {
@@ -40,7 +40,7 @@ void checkWpTree(const Value &tree, const char *fn)
     }
 }
 
-keel::usize parseWpNode(const Value &node, const char *fn)
+keel::usize parseWpNode(const Value &node, keel::StringRef fn)
 {
     if (!node.isNumeric() || node.isComplex() || node.isEmpty()) {
         throw Error(keel::format("{}: NODE must be a non-negative integer or [depth, pos] pair", fn),

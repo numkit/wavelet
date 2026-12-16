@@ -11,7 +11,7 @@ namespace numkit::wavelet {
 
 namespace {
 
-keel::usize parseGridCount(const char *fn, const Value &nVal)
+keel::usize parseGridCount(keel::StringRef fn, const Value &nVal)
 {
     const keel::f64 nd = nVal.toScalar();
     if (!keel::is_finite(nd) || !(nd >= 0.0) || nd > 1073741824.0) {
@@ -21,16 +21,15 @@ keel::usize parseGridCount(const char *fn, const Value &nVal)
     return keel::as<keel::usize>(nd);
 }
 
-keel::i32 parseGaussOrder(const Value &arg, const char *prefix, const char *fn)
+keel::i32 parseGaussOrder(const Value &arg, keel::StringRef prefix, keel::StringRef fn)
 {
     if (arg.isText()) {
         const keel::String s = internal::lowerCopy(arg.toString());
-        const keel::StringRef pref(prefix);
-        if (s.size() <= pref.size() || !s.starts_with(pref)) {
+        if (s.size() <= prefix.size() || !s.starts_with(prefix)) {
             throw Error(keel::format("{}: bad wname '{}' (expected {}N)", fn, s, prefix),
                         0, 0, fn, "", "numkit:wname");
         }
-        const auto parsed = keel::parse_i64(s.substr(pref.size()), 10);
+        const auto parsed = keel::parse_i64(s.substr(prefix.size()), 10);
         if (!parsed.is_ok() || parsed.value() < keel::Limits<keel::i32>::kMin ||
             parsed.value() > keel::Limits<keel::i32>::kMax) {
             throw Error(keel::format("{}: bad wname '{}' (cannot parse order N)", fn, s),
@@ -43,7 +42,7 @@ keel::i32 parseGaussOrder(const Value &arg, const char *prefix, const char *fn)
 }
 
 template <typename Fn>
-void emitShapeGridReal(const char *fn,
+void emitShapeGridReal(keel::StringRef fn,
                        const Value &lbVal,
                        const Value &ubVal,
                        const Value &nVal,

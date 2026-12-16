@@ -86,7 +86,7 @@ inline void requireWaveClass(const Value &v,
         (cls >= WvClasses::AnyNumeric && t == ValueType::LOGICAL) ||
         (cls == WvClasses::AnyWithChar && t == ValueType::CHAR);
     if (!ok) {
-        const char *expected =
+        const keel::StringRef expected =
             (cls == WvClasses::FloatOnly) ? "double or single"
             : (cls == WvClasses::IntWavelet) ? "numeric (double, single, or integer)"
             : (cls == WvClasses::AnyNumeric) ? "numeric or logical"
