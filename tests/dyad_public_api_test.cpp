@@ -41,8 +41,8 @@ TEST(DyadPublicApi, Dyaddown)
     EXPECT_EQ(ym.dims().cols(), 2u);
     EXPECT_DOUBLE_EQ(ym.data<keel::f64>()[0], 2.0); // (1,1) = col 2, row 1
     // invalid type rejected on direct C++ call
-    EXPECT_THROW(wavelet::dyaddown(m, Value::scalar(0.0), Value::fromString("z"), e.allocator()), numkit::Error);
-    EXPECT_THROW(wavelet::dyadup(m, Value::scalar(1.0), Value::fromString("z"), e.allocator()), numkit::Error);
+    EXPECT_THROW(keel::discard(wavelet::dyaddown(m, Value::scalar(0.0), Value::fromString("z"), e.allocator())), numkit::Error);
+    EXPECT_THROW(keel::discard(wavelet::dyadup(m, Value::scalar(1.0), Value::fromString("z"), e.allocator())), numkit::Error);
 }
 
 TEST(DyadPublicApi, Dyadup)
@@ -73,5 +73,5 @@ TEST(DyadPublicApi, Wmaxlev)
     EXPECT_DOUBLE_EQ(wavelet::wmaxlev(dvar(e, "2", "n2"), Value::fromString("db1")).toScalar(), 1.0);
     EXPECT_DOUBLE_EQ(wavelet::wmaxlev(dvar(e, "1", "n1"), Value::fromString("db1")).toScalar(), 0.0);
     // empty N throws
-    EXPECT_ANY_THROW(wavelet::wmaxlev(dvar(e, "[]", "ne"), Value::fromString("db1")));
+    EXPECT_ANY_THROW(keel::discard(wavelet::wmaxlev(dvar(e, "[]", "ne"), Value::fromString("db1"))));
 }

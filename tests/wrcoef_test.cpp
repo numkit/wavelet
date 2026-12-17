@@ -65,8 +65,8 @@ TEST_F(WrcoefTest, DetailLevelZeroRejected)
     EXPECT_THROW(eval("wrcoef('d', c, l, 'haar', 0);"), numkit::Error);
     const Value c = *engine.getVariable("c");
     const Value l = *engine.getVariable("l");
-    EXPECT_THROW(wavelet::wrcoef(Value::fromString("x"), c, l, Value::fromString("haar"), Value::scalar(1.0), Value(), engine.allocator()), numkit::Error);
-    EXPECT_THROW(wavelet::wrcoef(Value::fromString("a"), c, l, Value::fromString("haar"), Value::scalar(-2.0), Value(), engine.allocator()), numkit::Error);
+    EXPECT_THROW(keel::discard(wavelet::wrcoef(Value::fromString("x"), c, l, Value::fromString("haar"), Value::scalar(1.0), Value(), engine.allocator())), numkit::Error);
+    EXPECT_THROW(keel::discard(wavelet::wrcoef(Value::fromString("a"), c, l, Value::fromString("haar"), Value::scalar(-2.0), Value(), engine.allocator())), numkit::Error);
     Value aUpper = wavelet::wrcoef(Value::fromString("A"), c, l, Value::fromString("haar"), Value::scalar(3.0), Value(), engine.allocator());
     EXPECT_DOUBLE_EQ(elemAsDouble(aUpper, 0), 4.5);
 }

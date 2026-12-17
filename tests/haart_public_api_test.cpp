@@ -59,8 +59,8 @@ TEST(HaartPublicApi, MultiLevelAndInteger)
     for (keel::usize i = 0; i < 8; ++i)
         EXPECT_NEAR(xri.data<keel::f64>()[i], x.data<keel::f64>()[i], 1e-9);
     // errors: odd-length haart; negative haart level; out-of-range ihaart level
-    EXPECT_ANY_THROW(wavelet::haart(hv(e, "[1 2 3]", "xo")));
-    EXPECT_ANY_THROW(wavelet::haart(x, Value::scalar(-1.0)));
-    EXPECT_ANY_THROW(wavelet::ihaart(ra, rd, Value::scalar(-1.0), Value(), e.allocator()));
-    EXPECT_ANY_THROW(wavelet::ihaart(ra, rd, Value::scalar(99.0), Value(), e.allocator()));
+    EXPECT_ANY_THROW(keel::discard(wavelet::haart(hv(e, "[1 2 3]", "xo"))));
+    EXPECT_ANY_THROW(keel::discard(wavelet::haart(x, Value::scalar(-1.0))));
+    EXPECT_ANY_THROW(keel::discard(wavelet::ihaart(ra, rd, Value::scalar(-1.0), Value(), e.allocator())));
+    EXPECT_ANY_THROW(keel::discard(wavelet::ihaart(ra, rd, Value::scalar(99.0), Value(), e.allocator())));
 }

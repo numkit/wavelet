@@ -42,8 +42,8 @@ TEST(WextendPublicApi, OneD)
     EXPECT_DOUBLE_EQ(yl.data<keel::f64>()[0], 0.0);
     EXPECT_DOUBLE_EQ(yl.data<keel::f64>()[6], 5.0);
     // bad mode / bad type throw
-    EXPECT_ANY_THROW(wavelet::wextend(t1, Value::fromString("bogus"), x, wv(e, "2", "lf2")));
-    EXPECT_ANY_THROW(wavelet::wextend(wv(e, "3", "t3"), Value::fromString("sym"), x, wv(e, "2", "lf2")));
+    EXPECT_ANY_THROW(keel::discard(wavelet::wextend(t1, Value::fromString("bogus"), x, wv(e, "2", "lf2"))));
+    EXPECT_ANY_THROW(keel::discard(wavelet::wextend(wv(e, "3", "t3"), Value::fromString("sym"), x, wv(e, "2", "lf2"))));
 }
 
 TEST(WextendPublicApi, TwoD)

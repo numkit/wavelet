@@ -38,7 +38,7 @@ TEST(WaveletFamiliesPublicApi, Dbwavf)
     ASSERT_EQ(a.numel(), b.numel());
     for (keel::usize i = 0; i < a.numel(); ++i)
         EXPECT_DOUBLE_EQ(a.data<keel::f64>()[i], b.data<keel::f64>()[i]);
-    EXPECT_ANY_THROW(wavelet::dbwavf(Value::fromString("sym4"))); // wrong family rejected
+    EXPECT_ANY_THROW(keel::discard(wavelet::dbwavf(Value::fromString("sym4")))); // wrong family rejected
 }
 
 TEST(WaveletFamiliesPublicApi, CoifwavfSymwavf)
@@ -49,14 +49,14 @@ TEST(WaveletFamiliesPublicApi, CoifwavfSymwavf)
     EXPECT_NEAR(c.data<keel::f64>()[0], -0.051430, 1e-5);
     EXPECT_NEAR(c.data<keel::f64>()[2], 0.602859, 1e-5);
     EXPECT_NEAR(sumOf(c), 1.0, 1e-12);
-    EXPECT_ANY_THROW(wavelet::coifwavf(Value::fromString("db2")));
+    EXPECT_ANY_THROW(keel::discard(wavelet::coifwavf(Value::fromString("db2"))));
 
     Value s = wavelet::symwavf(Value::fromString("sym4", e.allocator()), e.allocator());
     ASSERT_EQ(s.numel(), 8u); // length 2N, N = 4
     EXPECT_NEAR(s.data<keel::f64>()[0], 0.022785, 1e-5);
     EXPECT_NEAR(s.data<keel::f64>()[7], -0.053574, 1e-5);
     EXPECT_NEAR(sumOf(s), 1.0, 1e-12);
-    EXPECT_ANY_THROW(wavelet::symwavf(Value::fromString("coif1")));
+    EXPECT_ANY_THROW(keel::discard(wavelet::symwavf(Value::fromString("coif1"))));
 }
 
 TEST(WaveletFamiliesPublicApi, Orthfilt)
@@ -80,5 +80,5 @@ TEST(WaveletFamiliesPublicApi, Orthfilt)
         EXPECT_DOUBLE_EQ(hiD.data<keel::f64>()[k], hiR.data<keel::f64>()[3 - k]);
     }
     // Empty scaling filter rejected.
-    EXPECT_ANY_THROW(wavelet::orthfilt(Value::matrix(0, 0, ValueType::DOUBLE)));
+    EXPECT_ANY_THROW(keel::discard(wavelet::orthfilt(Value::matrix(0, 0, ValueType::DOUBLE))));
 }
