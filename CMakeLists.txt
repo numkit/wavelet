@@ -34,7 +34,7 @@ if(NOT TARGET numkit_value)
     endif()
 endif()
 
-if(NOT TARGET numkit_value_c AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
+if(NOT EMSCRIPTEN AND NOT NUMKIT_STATIC_PLUGINS AND NOT TARGET numkit_value_c AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
     add_library(numkit_value_c SHARED "${CMAKE_CURRENT_SOURCE_DIR}/../value/src/c_api.cpp")
     add_library(numkit::value_c ALIAS numkit_value_c)
     target_compile_definitions(numkit_value_c PRIVATE NUMKIT_VALUE_C_BUILD=1)
@@ -100,24 +100,45 @@ set(WAVELET_SOURCES
     src/swt.cpp
 )
 
-# Shared plugin module
-add_library(numkit_wavelet SHARED ${WAVELET_SOURCES})
-add_library(numkit::wavelet ALIAS numkit_wavelet)
+if(EMSCRIPTEN OR NUMKIT_STATIC_PLUGINS)
+    list(REMOVE_ITEM WAVELET_SOURCES src/c_api.cpp)
+    add_library(numkit_wavelet STATIC ${WAVELET_SOURCES})
+    add_library(numkit::wavelet ALIAS numkit_wavelet)
+    target_compile_definitions(numkit_wavelet
+        PUBLIC NUMKIT_WAVELET_STATIC=1
+        PRIVATE NUMKIT_PLUGIN_BUILD=1 NUMKIT_STATIC_PLUGIN=1
+    )
+    target_include_directories(numkit_wavelet
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:include>
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    target_link_libraries(numkit_wavelet
+        PUBLIC numkit_value numkit_sys
+        PRIVATE stem::wavelet
+    )
+else()
+    # Shared plugin module
+    add_library(numkit_wavelet SHARED ${WAVELET_SOURCES})
+    add_library(numkit::wavelet ALIAS numkit_wavelet)
 
-target_compile_definitions(numkit_wavelet PRIVATE NUMKIT_PLUGIN_BUILD=1)
+    target_compile_definitions(numkit_wavelet PRIVATE NUMKIT_PLUGIN_BUILD=1)
 
-target_include_directories(numkit_wavelet
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-        $<INSTALL_INTERFACE:include>
-    PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
+    target_include_directories(numkit_wavelet
+        PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+            $<INSTALL_INTERFACE:include>
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
 
-target_link_libraries(numkit_wavelet
-    PUBLIC numkit_value numkit_sys numkit_value_c
-    PRIVATE stem::wavelet
-)
+    target_link_libraries(numkit_wavelet
+        PUBLIC numkit_value numkit_sys numkit_value_c
+        PRIVATE stem::wavelet
+    )
+endif()
 if(APPLE)
     set_target_properties(numkit_wavelet PROPERTIES
         BUILD_RPATH "@loader_path;@loader_path/..;@loader_path/../../lib;@loader_path/../../../lib"
