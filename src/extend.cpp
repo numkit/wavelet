@@ -92,7 +92,7 @@ void parseExtLf(const Value &lf, keel::i64 &lfRows, keel::i64 &lfCols, bool twoD
 Value wkeep(const Value &x, const Value &len, const Value &opt, keel::Allocator *mr)
 {
     internal::requireWaveClass(x, "wkeep", "X", 1, internal::WvClasses::AnyWithChar, true);
-    if (x.dims().ndim() > 2u) {
+    if (x.dims().ndim() > 2) {
         throw Error(keel::format("wkeep: X must be a vector or a 2-D matrix (got a {} array).", x.dims().toString()),
                     0, 0, "wkeep", "", "numkit:wkeep:inputType");
     }
@@ -255,7 +255,7 @@ Value wextend(const Value &type,
     }
 
     internal::requireWaveClass(x, "wextend", "X", 3, internal::WvClasses::IntWavelet, true);
-    if (x.dims().ndim() > 2u) {
+    if (x.dims().ndim() > 2) {
         throw Error(keel::format("wextend: X must be a vector or a 2-D matrix (got a {} array).",
                                  x.dims().toString()),
                     0, 0, "wextend", "", "numkit:wextend:inputType");
