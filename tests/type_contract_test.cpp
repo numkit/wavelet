@@ -8,7 +8,7 @@
 // integer classes, imodwt's complex support).
 // Reference: MATLAB R2025b, build/probe41..53 (≈340 mirrored probes).
 
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/engine/engine.hpp>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -16,7 +16,7 @@
 class WaveletTypeContract : public ::testing::Test
 {
 public:
-    numkit::StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     numkit::Value eval(const std::string &c) { return engine.eval(c); }
     double evalScalar(const std::string &c) { return eval(c).toScalar(); }
     std::string evalClass(const std::string &c) { return std::string(eval(c).toString().as_ref()); }

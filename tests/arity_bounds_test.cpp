@@ -4,7 +4,7 @@
 // Every bounded contract gets a max+1 call that must fail with
 // numkit:<fn>:maxnargin.
 
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/engine/engine.hpp>
 #include <numkit/value/error.hpp>
 #include <gtest/gtest.h>
@@ -85,7 +85,7 @@ std::string callExpr(const Case &c)
 class WaveletArityBoundsTest : public ::testing::TestWithParam<Case>
 {
 public:
-    numkit::StandardEngine engine;
+    numkit::test_support::TestEngine engine;
 };
 
 TEST_P(WaveletArityBoundsTest, RejectsMaxPlusOne)

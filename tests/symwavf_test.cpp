@@ -3,8 +3,7 @@
 // Backfill gtest for toolboxes/wavelet/src/filter/families.cpp::symwavf.
 
 #include <keel/core.h>
-#include <numkit/bundle/standard_engine.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <gtest/gtest.h>
 
 using namespace numkit;
@@ -12,7 +11,7 @@ using namespace numkit;
 class SymwavfTest : public ::testing::Test
 {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override {}
     Value eval(const std::string &c) { return engine.eval(c); }
     double evalScalar(const std::string &c) { return eval(c).toScalar(); }

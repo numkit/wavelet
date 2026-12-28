@@ -7,7 +7,7 @@
 #include <keel/core.h>
 #include <keel/math.h>
 #include <numkit/wavelet.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 
 #include <cmath>
 #include <gtest/gtest.h>
@@ -24,7 +24,7 @@ Value hv(Engine &e, const char *expr, const char *name)
 
 TEST(HaartPublicApi, Level1)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     Value x = hv(e, "[1 2 3 4 5 6 7 8]", "x");
     auto [a, d] = wavelet::haart<2>(x, Value::scalar(1.0)); // level 1, mr defaulted
     ASSERT_EQ(a.numel(), 4u);
@@ -41,7 +41,7 @@ TEST(HaartPublicApi, Level1)
 
 TEST(HaartPublicApi, MultiLevelAndInteger)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     Value x = hv(e, "[1 2 3 4 5 6 7 8]", "x");
     // auto level (= 3 for length 8): final approximation is a scalar,
     // detail is a 3-element cell (d{1} finest).

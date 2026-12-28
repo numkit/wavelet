@@ -8,7 +8,7 @@
 
 #include <keel/core.h>
 #include <numkit/wavelet.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 
 #include <cmath>
 #include <gtest/gtest.h>
@@ -26,7 +26,7 @@ double sumOf(const Value &v)
 
 TEST(WaveletFamiliesPublicApi, Dbwavf)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     Value h = wavelet::dbwavf(Value::fromString("db2")); // mr defaulted (process default)
     ASSERT_EQ(h.numel(), 4u);
     EXPECT_NEAR(h.data<keel::f64>()[0], 0.341506, 1e-5);
@@ -43,7 +43,7 @@ TEST(WaveletFamiliesPublicApi, Dbwavf)
 
 TEST(WaveletFamiliesPublicApi, CoifwavfSymwavf)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     Value c = wavelet::coifwavf(Value::fromString("coif1", e.allocator()), e.allocator());
     ASSERT_EQ(c.numel(), 6u); // length 6K, K = 1
     EXPECT_NEAR(c.data<keel::f64>()[0], -0.051430, 1e-5);
@@ -61,7 +61,7 @@ TEST(WaveletFamiliesPublicApi, CoifwavfSymwavf)
 
 TEST(WaveletFamiliesPublicApi, Orthfilt)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     auto [loD, hiD, loR, hiR] =
         wavelet::orthfilt<4>(wavelet::dbwavf(Value::fromString("db2")), e.allocator());
     ASSERT_EQ(loD.numel(), 4u);

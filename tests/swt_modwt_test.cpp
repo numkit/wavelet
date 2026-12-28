@@ -17,8 +17,7 @@
 //   Both inverses (iswt/imodwt) recover the original signal to machine
 //   precision — the structurally important invariant these tests pin.
 
-#include <numkit/bundle/standard_engine.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -28,7 +27,7 @@ using namespace numkit;
 class SwtModwtTest : public ::testing::Test
 {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override {
                 engine.eval("x = sin(2*pi*0.1*(0:31)') + 0.3*cos(2*pi*0.05*(0:31)');");
     }

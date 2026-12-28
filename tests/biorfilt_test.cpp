@@ -8,13 +8,13 @@
 // Cohen-Daubechies-Feauveau coefficients, verified vs MATLAB R2025b.
 // Fixes bugs/wavelet/dwt-biorthogonal.md.
 
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/engine/engine.hpp>
 #include <gtest/gtest.h>
 
 class BiorfiltTest : public ::testing::Test {
 public:
-    numkit::StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override {}
     numkit::Value eval(const std::string &c) { return engine.eval(c); }
     double evalScalar(const std::string &c) { return eval(c).toScalar(); }

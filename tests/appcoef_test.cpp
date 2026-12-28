@@ -1,8 +1,7 @@
 // toolboxes/wavelet/tests/appcoef_test.cpp
 // appcoef.
 
-#include <numkit/bundle/standard_engine.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <gtest/gtest.h>
 
 using namespace numkit;
@@ -10,7 +9,7 @@ using namespace numkit;
 class AppcoefTest : public ::testing::Test
 {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override {
                 engine.eval("x = (1:16)';");
         engine.eval("[c, l] = wavedec(x, 3, 'db2');");

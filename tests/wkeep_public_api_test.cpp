@@ -5,7 +5,7 @@
 // sub-matrix extraction). Reference values match wkeep_test.cpp / MATLAB.
 
 #include <numkit/wavelet.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 
 #include <gtest/gtest.h>
 
@@ -21,7 +21,7 @@ Value wv(Engine &e, const char *expr, const char *name)
 
 TEST(WkeepPublicApi, OneD)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     Value x = wv(e, "1:10", "x");
     // centered (opt default Value::Empty) -> [4 5 6 7]
     Value c = wavelet::wkeep(x, wv(e, "4", "n4"));
@@ -48,7 +48,7 @@ TEST(WkeepPublicApi, OneD)
 
 TEST(WkeepPublicApi, TwoD)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     Value M = wv(e, "reshape(1:25,5,5)", "M");
     // top-left 3x3 (corner [1 1])
     Value tl = wavelet::wkeep(M, wv(e, "[3 3]", "sz"), wv(e, "[1 1]", "cn"),

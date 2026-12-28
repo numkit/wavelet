@@ -2,7 +2,7 @@
 //
 // Backfill gtest for toolboxes/wavelet/src/dwt/wrcoef.cpp::wrcoef.
 
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/wavelet.hpp>
 #include <gtest/gtest.h>
 #include <numkit/value/subscripts.hpp>
@@ -12,7 +12,7 @@ using namespace numkit;
 class WrcoefTest : public ::testing::Test
 {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override
     {
         engine.eval("v10 = [1:16];");

@@ -3,7 +3,7 @@
 // ddencmp(opt, type, x) — default denoising / compression parameters.
 // bugs/wavelet/ddencmp.md. Reference values from MATLAB R2025b.
 
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <numkit/engine/engine.hpp>
 #include <gtest/gtest.h>
 
@@ -14,7 +14,7 @@ using namespace numkit;
 class DdencmpTest : public ::testing::Test
 {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override {}
     Value eval(const std::string &c) { return engine.eval(c); }
     double evalScalar(const std::string &c) { return eval(c).toScalar(); }

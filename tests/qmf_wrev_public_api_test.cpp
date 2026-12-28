@@ -6,7 +6,7 @@
 // wrev_test.cpp / qmf_test.cpp guards (MATLAB R2025b).
 
 #include <numkit/wavelet.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 
 #include <gtest/gtest.h>
 
@@ -22,7 +22,7 @@ Value qvar(Engine &e, const char *expr, const char *name)
 
 TEST(QmfWrevPublicApi, Wrev)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     // row vector reverse (mr defaulted)
     Value y = wavelet::wrev(qvar(e, "[1 2 3 4 5]", "x"));
     ASSERT_EQ(y.numel(), 5u);
@@ -47,7 +47,7 @@ TEST(QmfWrevPublicApi, Wrev)
 
 TEST(QmfWrevPublicApi, Qmf)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     // default parity p = 0, mr defaulted
     Value y = wavelet::qmf(qvar(e, "[1 2 3 4 5]", "x"));
     ASSERT_EQ(y.numel(), 5u);

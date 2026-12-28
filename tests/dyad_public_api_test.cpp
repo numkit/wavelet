@@ -6,7 +6,7 @@
 // (MATLAB R2025b).
 
 #include <numkit/wavelet.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 
 #include <gtest/gtest.h>
 
@@ -22,7 +22,7 @@ Value dvar(Engine &e, const char *expr, const char *name)
 
 TEST(DyadPublicApi, Dyaddown)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     Value x = dvar(e, "[10 20 30 40 50 60 70]", "x");
     // defaults: odd = 0 (keep even-indexed), type = 'c', mr defaulted
     Value y = wavelet::dyaddown(x);
@@ -47,7 +47,7 @@ TEST(DyadPublicApi, Dyaddown)
 
 TEST(DyadPublicApi, Dyadup)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     Value x = dvar(e, "[1 2 3]", "x");
     // default odd = 1 -> [0 1 0 2 0 3 0]
     Value y = wavelet::dyadup(x);
@@ -65,7 +65,7 @@ TEST(DyadPublicApi, Dyadup)
 
 TEST(DyadPublicApi, Wmaxlev)
 {
-    StandardEngine e;
+    numkit::test_support::TestEngine e;
     EXPECT_DOUBLE_EQ(wavelet::wmaxlev(dvar(e, "64", "n64"), Value::fromString("db2")).toScalar(), 4.0);
     EXPECT_DOUBLE_EQ(
         wavelet::wmaxlev(dvar(e, "[8 8]", "n88"), Value::fromString("db1"), e.allocator()).toScalar(),

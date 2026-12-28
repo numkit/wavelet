@@ -3,8 +3,7 @@
 // Backfill gtest for toolboxes/wavelet/src/dwt/wkeep_wextend.cpp::wkeep.
 
 #include <keel/core.h>
-#include <numkit/bundle/standard_engine.hpp>
-#include <numkit/bundle/standard_engine.hpp>
+#include "test_engine.hpp"
 #include <gtest/gtest.h>
 
 using namespace numkit;
@@ -12,7 +11,7 @@ using namespace numkit;
 class WkeepTest : public ::testing::Test
 {
 public:
-    StandardEngine engine;
+    numkit::test_support::TestEngine engine;
     void SetUp() override
     {
                 engine.eval("x = 1:10;");
